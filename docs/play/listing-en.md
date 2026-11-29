@@ -27,4 +27,4 @@ Toza Premium (optional subscription):
 Monetization: the Toza Premium subscription only. No ads, no data selling.
 Open source (GPL-3.0).
 
-Privacy: https://<site>/privacy.html
+Privacy: https://toza-production.up.railway.app/privacy.html
