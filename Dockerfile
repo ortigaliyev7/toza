@@ -26,3 +26,7 @@ COPY site/ /usr/share/nginx/html/
 ENV ANDROID_PACKAGE="uz.toza.app" ANDROID_SHA256=""
 COPY tools/assetlinks.sh /docker-entrypoint.d/40-toza-assetlinks.sh
 RUN chmod +x /docker-entrypoint.d/40-toza-assetlinks.sh
+# Avtomatik ko'prik (Rossiya va boshqa to'silgan tarmoqlar): qo'shimcha ko'prik serverlar ro'yxati /toza-relays.json (tools/relays.sh, relay/README.md)
+ENV TOZA_RELAYS=""
+COPY tools/relays.sh /docker-entrypoint.d/41-toza-relays.sh
+RUN chmod +x /docker-entrypoint.d/41-toza-relays.sh
