@@ -1,0 +1,23 @@
+diff --git a/src/helpers/setWorkerProxy.ts b/src/helpers/setWorkerProxy.ts
+index 5f9c441..61db857 100644
+--- a/src/helpers/setWorkerProxy.ts
++++ b/src/helpers/setWorkerProxy.ts
+@@ -1,6 +1,7 @@
+ import {getLoadedWorkerFlags, isPageOnlyFlag} from '@config/modes';
+ import {CURRENT_ACCOUNT_QUERY_PARAM} from '@lib/accounts/constants';
+ import {THREADED_WORKER_PROTOCOL_QUERY_PARAM} from '@lib/threadedWorkerTypes';
++import '@lib/toza/route'; // * Toza: Telegram to'silgan tarmoqda o'zi ko'prikka o'tadi (ishchi ishga tushishidan oldin)
+ 
+ export function makeWorkerURL(url: string | URL) {
+   if(!(url instanceof URL)) {
+@@ -19,8 +20,8 @@ export function makeWorkerURL(url: string | URL) {
+       (url as URL).searchParams.set(flag, '1');
+     });
+ 
+-    // * Toza ko'prigi (Toza sozlamalari -> Aloqa): ishchi localStorage'ni o'qiy olmaydi
+-    try { if(localStorage.getItem('toza_bridge') === '1') (url as URL).searchParams.set('tzb', '1'); } catch(err) {}
++    // * Toza ko'prigi (Toza sozlamalari -> Aloqa): ishchi localStorage'ni o'qiy olmaydi. Qiymat: '1' (Toza serveri) yoki wss://<ko'prik>
++    try { const tzb = localStorage.getItem('toza_bridge'); if(tzb) (url as URL).searchParams.set('tzb', tzb); } catch(err) {}
+   }
+ 
+   // exclude useless params

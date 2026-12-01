@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {tierOf, videoCap, TierSmoother, FallbackTracker, FreezeDetector, looksSlow, packBackup, unpackBackup, backupKey, BackupError} from '../overlay/src/lib/toza/net-core.ts';
+import {tierOf, videoCap, TierSmoother, FallbackTracker, FreezeDetector, looksSlow, packBackup, unpackBackup, backupKey, BackupError, isRuZone, relayOrigin, parseRelays, pickRoute} from '../overlay/src/lib/toza/net-core.ts';
 
 test('aloqa darajasi', () => {
   assert.equal(tierOf({kbps: 2000, loss: 0, rtt: 60}), 'good');
@@ -67,4 +67,54 @@ test('sozlamalar zaxirasi: kodlar kirmaydi, parol bilan shifrlanadi', async() =>
   await assert.rejects(unpackBackup(raw, 'xato'), (e) => e instanceof BackupError && e.message === 'pass');
   assert.equal((await unpackBackup(raw, 'parol1')).toza_templates, '["salom"]');
   await assert.rejects(unpackBackup('{"a":1}'), (e) => e.message === 'format');
+});
+
+test('ko\'prik manzillari', () => {
+  assert.equal(relayOrigin('Relay.Toza.uz'), 'wss://relay.toza.uz');
+  assert.equal(relayOrigin('https://5-6-7-8.sslip.io/'), 'wss://5-6-7-8.sslip.io');
+  assert.equal(relayOrigin('wss://r.example.com:8443'), 'wss://r.example.com:8443');
+  assert.equal(relayOrigin('localhost'), '');
+  assert.equal(relayOrigin('evil.com/path'), '');
+  assert.equal(relayOrigin('javascript:alert(1)'), '');
+  assert.equal(relayOrigin(5), '');
+  assert.deepEqual(parseRelays('{"relays":["a.uz","a.uz","toza.up.railway.app","bad host"]}', 'toza.up.railway.app'), ['wss://a.uz']);
+  assert.deepEqual(parseRelays('a.uz, b.uz'), ['wss://a.uz', 'wss://b.uz']);
+  assert.deepEqual(parseRelays('null'), []);
+  assert.equal(isRuZone('Europe/Moscow'), true);
+  assert.equal(isRuZone('Asia/Tashkent'), false);
+});
+
+test('avtomatik yo\'l tanlash', () => {
+  const R = (a, b = -1) => [{url: '1', ms: a}, {url: 'wss://r.uz', ms: b}];
+  // Telegram ochiq (O'zbekiston): to'g'ridan
+  assert.equal(pickRoute({mode: 'auto', current: '', ru: false, direct: 120, relays: R(200, 300)}), '');
+  // ko'prikda edi, endi Telegram ochiq: to'g'ridanga qaytadi
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: false, direct: 120, relays: R(200)}), '');
+  // to'g'ridan ochilmaydi: eng tez ko'prik
+  assert.equal(pickRoute({mode: 'auto', current: '', ru: false, direct: -1, relays: R(400, 150)}), 'wss://r.uz');
+  // Rossiya: to'g'ridan ochilsa ham ko'prik (sekinlashtirish)
+  assert.equal(pickRoute({mode: 'auto', current: '', ru: true, direct: 90, relays: R(200)}), '1');
+  // Rossiya, hech bir ko'prik ishlamaydi: to'g'ridan
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: true, direct: 90, relays: R(-1)}), '');
+  // hech narsa ishlamaydi (internet yo'q): o'zgartirmaymiz
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: true, direct: -1, relays: R(-1)}), '1');
+  // ishlayotgan ko'prik biroz sekinroq bo'lsa ham qoladi (behuda qayta yuklanmaydi)
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: true, direct: -1, relays: R(300, 200)}), '1');
+  // ...juda sekin bo'lsa almashadi
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: true, direct: -1, relays: R(3000, 200)}), 'wss://r.uz');
+  // ish o'rtasida: hozirgisi ishlasa tegmaymiz
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: false, direct: 100, relays: R(300), onlyIfBroken: true}), '1');
+  assert.equal(pickRoute({mode: 'auto', current: '1', ru: false, direct: 100, relays: R(-1), onlyIfBroken: true}), '');
+  // to'g'ridan juda sekin, ko'prik tez: ko'prik
+  assert.equal(pickRoute({mode: 'auto', current: '', ru: false, direct: 4000, relays: R(300)}), '1');
+  // qo'lda: doim ko'prik / o'chiq
+  assert.equal(pickRoute({mode: 'bridge', current: '', ru: false, direct: 100, relays: R(300)}), '1');
+  assert.equal(pickRoute({mode: 'bridge', current: '', ru: false, direct: 100, relays: R(300), onlyIfBroken: true}), '1');
+  assert.equal(pickRoute({mode: 'direct', current: '1', ru: true, direct: -1, relays: R(300)}), '');
+});
+
+test('ko\'prik tanlovi zaxira fayliga kirmaydi', () => {
+  assert.equal(backupKey('toza_bridge'), false);
+  assert.equal(backupKey('toza_relays'), false);
+  assert.equal(backupKey('toza_net_mode'), true);
 });

@@ -87,7 +87,7 @@ export function looksSlow(c: {effectiveType?: string; saveData?: boolean; downli
 
 // ---------------------------------------------------------------- sozlamalar zaxira fayli
 /** Faylga kirmaydiganlar: zaxira kodi va obuna/qurilma tokenlari (boshqa qurilmada ishlamaydi yoki xavfli), vaqtinchalik holatlar. */
-const SKIP = /^toza_(code|on|paid|biz_|sharpa|seen|gaps|build_seen|update_from|opened|player_pos|hidden_fails|lock|slow_prev|backup_at)/;
+const SKIP = /^toza_(code|on|paid|biz_|sharpa|seen|gaps|build_seen|update_from|opened|player_pos|hidden_fails|lock|slow_prev|backup_at|bridge|relays|route_)/;
 export const backupKey = (k: string) => k.startsWith('toza_') && !SKIP.test(k);
 
 export type BackupFile = {t: 'toza-backup'; v: 1; at: number; keys?: Record<string, string>; enc?: {salt: string; iv: string; data: string}};
@@ -125,4 +125,59 @@ export async function unpackBackup(raw: string, pass = ''): Promise<Record<strin
   const out: Record<string, string> = {};
   for(const k of Object.keys(keys)) if(backupKey(k) && typeof keys[k] === 'string') out[k] = keys[k];
   return out;
+}
+
+// ---------------------------------------------------------------- avtomatik ko'prik (route.ts)
+/** Rossiya vaqt zonalari: telefon soati shu zonada bo'lsa, Telegram sekinlashtirilgan tarmoq deb hisoblaymiz. */
+const RU_TZ = new Set(['Europe/Moscow', 'Europe/Kaliningrad', 'Europe/Samara', 'Europe/Volgograd', 'Europe/Kirov', 'Europe/Astrakhan',
+  'Europe/Saratov', 'Europe/Ulyanovsk', 'Europe/Simferopol', 'Asia/Yekaterinburg', 'Asia/Omsk', 'Asia/Novosibirsk', 'Asia/Barnaul',
+  'Asia/Tomsk', 'Asia/Novokuznetsk', 'Asia/Krasnoyarsk', 'Asia/Irkutsk', 'Asia/Chita', 'Asia/Yakutsk', 'Asia/Khandyga',
+  'Asia/Vladivostok', 'Asia/Ust-Nera', 'Asia/Magadan', 'Asia/Sakhalin', 'Asia/Srednekolymsk', 'Asia/Kamchatka', 'Asia/Anadyr', 'W-SU']);
+export const isRuZone = (tz: string | undefined) => !!tz && RU_TZ.has(tz);
+
+/** Ko'prik manzili: 'relay.example.com', 'https://relay.example.com/', 'wss://1-2-3-4.sslip.io:8443' -> 'wss://host[:port]'. Yaroqsiz -> ''. */
+export function relayOrigin(s: unknown): string {
+  if(typeof s !== 'string') return '';
+  const m = s.trim().toLowerCase().replace(/^(wss|https):\/\//, '').replace(/\/+$/, '').match(/^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)(:\d{1,5})?$/);
+  return m ? 'wss://' + m[1] + (m[2] || '') : '';
+}
+
+/** /toza-relays.json ({"relays": [...]}) yoki oddiy ro'yxat. Takrorlar, o'zimizning server va yaroqsizlar tashlanadi, ko'pi bilan 8 ta. */
+export function parseRelays(raw: unknown, selfHost = ''): string[] {
+  let v: any = raw;
+  if(typeof v === 'string') { try { v = JSON.parse(v); } catch{ v = v.split(/[\s,]+/); } }
+  const list: unknown[] = Array.isArray(v) ? v : Array.isArray(v?.relays) ? v.relays : [];
+  const self = selfHost ? 'wss://' + selfHost.toLowerCase() : '';
+  const out: string[] = [];
+  for(const x of list) { const o = relayOrigin(x); if(o && o !== self && !out.includes(o)) out.push(o); }
+  return out.slice(0, 8);
+}
+
+export type NetMode = 'auto' | 'bridge' | 'direct';
+/** Sinov natijasi: ms (ulanish ochildi) yoki -1 (ochilmadi). url: ko'prik ('1' — Toza serveri, 'wss://…' — zaxira). */
+export type RouteProbe = {url: string; ms: number};
+export type RouteInput = {mode: NetMode; current: string; ru: boolean; direct: number; relays: RouteProbe[]; onlyIfBroken?: boolean};
+
+/** Qaysi yo'l bilan ulanish kerak: '' — to'g'ridan Telegram'ga, aks holda ko'prik. Hech narsa ishlamasa — o'zgartirmaymiz (internet yo'q). */
+export function pickRoute(i: RouteInput): string {
+  if(i.mode === 'direct') return '';
+  const ok = i.relays.filter((r) => r.ms >= 0).sort((a, b) => a.ms - b.ms);
+  const cur = i.current ? i.relays.find((r) => r.url === i.current) : undefined;
+  const curMs = i.current ? (cur ? cur.ms : -1) : i.direct;
+  if(i.onlyIfBroken && curMs >= 0 && (i.mode !== 'bridge' || i.current)) return i.current;
+  const best = ok[0];
+  // ko'prik ishlayotgan bo'lsa va eng yaxshisidan juda sekin bo'lmasa — qoldiramiz (behuda qayta yuklanmasin)
+  const keepRelay = () => i.current && curMs >= 0 && (!best || curMs <= best.ms * 1.5 + 150);
+  if(i.mode === 'bridge') return keepRelay() ? i.current : best ? best.url : i.current;
+  // avtomatik
+  if(i.direct >= 0 && !i.ru) {
+    // Telegram ochiq: to'g'ridan. Faqat to'g'ridan juda sekin, ko'prik esa ancha tez bo'lsa — ko'prik
+    const slowDirect = i.direct > 2500 && best && best.ms * 2 < i.direct;
+    if(!slowDirect) return '';
+    return keepRelay() ? i.current : best.url;
+  }
+  // Rossiya (sekinlashtirilgan) yoki to'g'ridan ochilmaydi: ko'prik
+  if(keepRelay()) return i.current;
+  if(best) return best.url;
+  return i.direct >= 0 ? '' : i.current;
 }

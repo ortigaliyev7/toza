@@ -33,38 +33,9 @@ export function actionToast(text: string, btn?: [string, () => void], ms = 12000
 }
 
 // ---------------------------------------------------------------- Toza ko'prigi (proksi)
-// Brauzer MTProto proksiga (TCP) ulana olmaydi, shuning uchun proksi o'rnida Toza serverining o'zi ishlatiladi:
-// ulanish shifrlangan holda (MTProto) Toza serveri orqali Telegram'ga boradi, server ichini o'qiy olmaydi. nginx: /tzws/.
-export const bridgeOn = () => read('toza_bridge') === '1';
-export function setBridge(on: boolean) {
-  write('toza_bridge', on ? '1' : null);
-  location.reload();                                         // ishchi yangi manzil bilan qayta ishga tushishi kerak
-}
-const directUrl = () => 'wss://kws2.web.telegram.org/apiws';
-const bridgeUrl = () => (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/tzws/kws2/apiws';
-/** Ulanishni sinash: ms (ochildi) yoki -1 (ochilmadi). */
-export function probe(url: string, timeout = 7000): Promise<number> {
-  return new Promise((resolve) => {
-    const t0 = performance.now();
-    let ws: WebSocket;
-    const done = (v: number) => { clearTimeout(tm); try { ws.close(); } catch{ /* yopiq */ } resolve(v); };
-    const tm = setTimeout(() => done(-1), timeout);
-    try { ws = new WebSocket(url, 'binary'); } catch{ done(-1); return; }
-    ws.onopen = () => done(Math.round(performance.now() - t0));
-    ws.onerror = () => done(-1);
-  });
-}
-export const probeBoth = async() => { const [direct, bridge] = await Promise.all([probe(directUrl()), probe(bridgeUrl())]); return {direct, bridge}; };
-
-/** Ishga tushganda: ko'prik o'chiq, Telegram'ga to'g'ridan ulanib bo'lmasa-yu ko'prik ishlasa — yoqishni taklif qilamiz. */
-async function suggestBridge() {
-  if(bridgeOn() || !navigator.onLine || read('toza_bridge_asked') === '1') return;
-  const {direct, bridge} = await probeBoth();
-  if(direct < 0 && bridge >= 0) {
-    write('toza_bridge_asked', '1');
-    actionToast('Telegram serveriga to\'g\'ridan ulanib bo\'lmayapti. Toza ko\'prigi orqali ulanaymi? (VPN kerak emas)', ['Yoqish', () => setBridge(true)], 20000);
-  }
-}
+// Brauzer MTProto proksiga (TCP) ulana olmaydi, shuning uchun proksi o'rnida Toza serveri (va egasi qo'shgan zaxira ko'priklar)
+// ishlatiladi. Yo'lni route.ts o'zi tanlaydi (Telegram to'silgan/sekinlashtirilgan bo'lsa ko'prik), bu yerda faqat sozlamalar uchun.
+export {netMode, setNetMode, currentRoute, routeLabel, probeAll, inRussia} from './route';
 
 // ---------------------------------------------------------------- sekin internet rejimi
 const OFF = {contacts: false, private: false, groups: false, channels: false};
@@ -147,5 +118,4 @@ export function startNet() {
   started = true;
   try { watchConnection(); } catch{ /* qo'llab-quvvatlanmaydi */ }
   try { bindAccountKeys(); } catch{ /* muhim emas */ }
-  setTimeout(() => { suggestBridge().catch((): void => undefined); }, 15000);
 }

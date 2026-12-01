@@ -23,7 +23,7 @@ import {featureOn, setFeature} from './features';
 import {animPrefs, previewAnim, setAnimPrefs} from './anim';
 import {profileDesignView} from './design';
 import type {AnimPrefs, AnimSpeed, AnimStyle} from './anim';
-import {accMuted, accounts, bridgeOn, install, installState, probeBoth, setAccMuted, setBridge, setSlow, setSlowAuto, slowAuto, slowOn, switchTo} from './net';
+import {accMuted, accounts, currentRoute, install, installState, netMode, probeAll, routeLabel, setAccMuted, setNetMode, setSlow, setSlowAuto, slowAuto, slowOn, switchTo} from './net';
 import {setTurnConf, turnConf, validTurnUrl} from './call-net';
 import {BackupError, backupKey, packBackup, unpackBackup} from './net-core';
 
@@ -154,7 +154,7 @@ export function openTozaSettings() {
         nav('spark', 'Animatsiyalar', animSummary(), () => viewAnim()),
         nav('palette', 'Profil dizayni', 'Ism rangi va profil rangi', () => viewDesign())),
       sec('Aloqa va qo\'ng\'iroqlar',
-        nav('shield', 'Toza ko\'prigi (proksi)', bridgeOn() ? 'Yoqilgan · Telegram Toza serveri orqali' : 'O\'chiq · VPN\'siz ulanish uchun', () => viewNet()),
+        nav('shield', 'Toza ko\'prigi (proksi)', ({auto: 'Avtomatik', bridge: 'Doim yoqilgan', direct: 'O\'chiq'} as Record<string, string>)[netMode()] + ' · hozir: ' + routeLabel(), () => viewNet()),
         check('Video sifatini o\'zi pasaytirish', 'Aloqa zaiflashsa videongiz o\'lchami va tezligi kamayadi, shunda qotish kamayadi.', () => featureOn('calladapt'), (v) => setFeature('calladapt', v), 'tune'),
         check('Video qotsa ovozga o\'tish', 'Aloqa juda zaif bo\'lsa yoki video qotib qolsa kamerangiz o\'chadi, qo\'ng\'iroq uzilmaydi. Aloqa tiklansa qaytarishni taklif qiladi.', () => featureOn('callaudio'), (v) => setFeature('callaudio', v), 'phone'),
         check('Aloqa sifati ko\'rsatkichi', 'Qo\'ng\'iroq oynasida: «Aloqa: Yaxshi · 80 ms».', () => featureOn('callinfo'), (v) => setFeature('callinfo', v), 'signal'),
@@ -345,11 +345,18 @@ export function openTozaSettings() {
     const pass = h('input', {placeholder: 'Parol', type: 'password', value: t.pass, style: 'width:100%;box-sizing:border-box;margin:4px 0;'}) as HTMLInputElement;
     const msg = h('div');
     const ms = (v: number) => v < 0 ? 'ulanib bo\'lmadi' : `${v} ms`;
+    const relayName = (u: string) => u === '1' ? 'Toza serveri' : u.replace('wss://', '');
     sub('Toza ko\'prigi',
-      note('Telegram to\'silgan yoki sekin ishlaydigan tarmoqda Toza Telegram\'ga o\'z serveri orqali ulanadi: VPN kerak emas. Xabarlar shifrlangan holda o\'tadi, server ularni o\'qiy olmaydi.'),
+      note('Telegram to\'silgan yoki sekinlashtirilgan tarmoqda (masalan, Rossiyada) Toza Telegram\'ga o\'z serveri orqali ulanadi: VPN ham, proksi sozlash ham kerak emas. Xabarlar shifrlangan holda o\'tadi, server ularni o\'qiy olmaydi.'),
       h('div', {className: 'tz-sec'},
-        check('Toza ko\'prigi orqali ulanish', 'Yoqilganda sahifa qayta yuklanadi.', bridgeOn, (v) => setBridge(v), 'shield'),
-        row(btn('Aloqani tekshirish', async() => { res.textContent = 'Tekshirilmoqda…'; const r = await probeBoth(); res.textContent = `To'g'ridan: ${ms(r.direct)} · Toza ko'prigi: ${ms(r.bridge)}` + (r.direct < 0 && r.bridge >= 0 ? '. Ko\'prikni yoqing.' : ''); })), res),
+        h('b', {}, 'Ulanish'),
+        choice<string>([['auto', 'Avtomatik'], ['bridge', 'Doim ko\'prik'], ['direct', 'O\'chiq']], netMode, (v) => { res.textContent = 'Tekshirilmoqda, sahifa qayta yuklanishi mumkin…'; setNetMode(v as any); }),
+        h('div', {className: 'tz-hint'}, 'Avtomatik (tavsiya): Telegram to\'g\'ridan ochilmasa yoki telefon soati Rossiya vaqtida bo\'lsa, Toza o\'zi eng tez ko\'prikni tanlaydi; Telegram ochiq bo\'lsa to\'g\'ridan ulanadi. Hozir: ' + routeLabel(currentRoute()) + '.'),
+        row(btn('Aloqani tekshirish', async() => {
+          res.textContent = 'Tekshirilmoqda…';
+          const r = await probeAll();
+          res.textContent = [`To'g'ridan: ${ms(r.direct)}`, ...r.relays.map((x) => `${relayName(x.url)}: ${ms(x.ms)}`)].join(' · ');
+        })), res),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Qo\'ng\'iroqlar haqida'),
         h('div', {className: 'tz-hint'}, 'Ko\'prik xabarlar, rasm va fayllar uchun. Qo\'ng\'iroq ovozi va videosi Telegram\'ning qo\'ng\'iroq serverlari orqali to\'g\'ridan boradi. Suhbatdosh Rossiyada oddiy Telegram\'dan foydalansa, uning tomonidagi cheklovni hech qaysi dastur tuzata olmaydi: «Video sifatini o\'zi pasaytirish» va «Video qotsa ovozga o\'tish» qotishni kamaytiradi. Suhbatdosh ham Toza\'dan foydalansa, yaxshiroq bo\'ladi.')),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Kengaytirilgan: o\'z qo\'ng\'iroq serveringiz (TURN)'),
