@@ -109,7 +109,7 @@ const errText = (e: string) => e === 'not-allowed' || e === 'service-not-allowed
   e === 'audio-capture' ? 'Mikrofon band.' : 'Matnga aylantirib bo\'lmadi: ' + e;
 
 // ------------------------------------------------------------------ panel (Telegram kabi: tugmalar qatori + yorqin karta)
-type Panel = {root: HTMLElement; card: HTMLElement; done: HTMLElement; fresh: HTMLElement; chips: HTMLElement; note: HTMLElement; lang: HTMLElement};
+type Panel = {root: HTMLElement; card: HTMLElement; done: HTMLElement; fresh: HTMLElement; chips: HTMLElement; note: HTMLElement; lang: HTMLElement; tag: HTMLElement};
 let panel: Panel | null = null;
 function placeAbove(el: HTMLElement) {
   const ci = document.querySelector<HTMLElement>('.chat.active .chat-input-container, .chat.active .chat-input') || document.querySelector<HTMLElement>('.chat-input');
@@ -146,12 +146,12 @@ function openPanel(o: {kind: 'rec' | 'dict'; onSend?: () => void; onEdit?: () =>
   const card = h('div', 'tz-dcard');
   card.setAttribute('role', 'status');
   card.setAttribute('aria-live', 'polite');
-  const done = h('span', 'tz-dcard-done'), fresh = h('span', 'tz-dcard-fresh'), caret = h('i', 'tz-dcard-caret'), note = h('div', 'tz-dcard-note');
-  card.append(done, fresh, caret, note);
+  const done = h('span', 'tz-dcard-done'), fresh = h('span', 'tz-dcard-fresh'), caret = h('i', 'tz-dcard-caret'), note = h('div', 'tz-dcard-note'), tag = h('div', 'tz-dcard-tag');
+  card.append(done, fresh, caret, note, tag);
   if(o.onEdit) { card.title = 'Bosing: matnni tahrirlash'; guard(card, o.onEdit); }
   root.append(chips, card);
   document.body.append(root);
-  panel = {root, card, done, fresh, chips, note, lang};
+  panel = {root, card, done, fresh, chips, note, lang, tag};
   setNote(o.kind === 'rec' ? 'Gapiring…' : 'Gapiring, matn o\'zi yoziladi…');
   placeAbove(root);
 }
@@ -164,6 +164,9 @@ function paintPanel(done: string, fresh: string) {
   panel.card.classList.toggle('tz-has', !!(d || f));
   placeAbove(panel.root);
 }
+/** Kartaning pastida kichik yozuv: matnni kim chiqaryapti (xatoni aniqlash uchun ham). */
+const BUILD = String((import.meta as any).env?.VITE_TOZA_BUILD || '').slice(0, 12);
+function setTag(t: string) { if(panel) panel.tag.textContent = t + (BUILD ? ' · ' + BUILD : ''); }
 function setNote(t: string, err = false, action?: [string, () => void]) {
   if(!panel) return;
   panel.note.replaceChildren(t);
@@ -242,6 +245,7 @@ function startLive(source?: MediaStreamAudioSourceNode) {
   paintPanel('', '');
   if(useDevice()) {
     if(!source) { setNote('Mikrofon oqimi topilmadi.', true); return; }
+    setTag('Shu qurilmada · ' + MODELS.find((x) => x.id === sttPrefs().model)!.name);
     if(!modelReady()) {
       const m = MODELS.find((x) => x.id === sttPrefs().model)!;
       setNote(`Telefonda yozish paytida matn shu qurilmadagi model bilan chiqadi (bir marta yuklanadi, ${m.size}). `, false, ['Yuklab olish', () => {
@@ -252,10 +256,18 @@ function startLive(source?: MediaStreamAudioSourceNode) {
       }]);
       return;
     }
-    setNote('Gapiring…');
-    rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); });
+    // model xotiradan ishchiga yuklanadi (birinchi marta bir necha soniya): holatini ko'rsatamiz
+    setNote('Model ishga tushirilmoqda…');
+    downloadModel(sttPrefs().model, (l, t) => { if(rec?.gen === my && t) setNote(`Model ishga tushirilmoqda… ${Math.floor(l / t * 100)}%`); })
+      .then(() => {
+        if(rec?.gen !== my) return;
+        setNote('Gapiring…');
+        rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); });
+      })
+      .catch((e) => { if(rec?.gen === my) setNote('Model ishga tushmadi: ' + (e?.message || e), true); });
     return;
   }
+  setTag('Brauzer');
   const track = source?.mediaStream?.getAudioTracks?.()[0];
   let heard = false, waits = 0;
   // brauzer 6 soniyada hech narsa bermasa (mikrofon band, xizmat yo'q): shu qurilmadagi modelga o'tamiz va eslab qolamiz
