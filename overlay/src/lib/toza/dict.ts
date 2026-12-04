@@ -12,7 +12,7 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {ensureStyle} from './style';
 import {icon} from './icons';
 import {animPrefs} from './anim';
-import {downloadModel, modelReady, setSttPrefs, sttPrefs, transcribePcm, sttDevice, STT_EVENT} from './stt';
+import {downloadModel, modelReady, setSttPrefs, sttPrefs, transcribePcm, STT_EVENT} from './stt';
 import {LANGS, MODELS, capitalize, joinSpeech, levelFrom, resample, rms, speechLang} from './stt-core';
 
 const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : undefined;
@@ -63,28 +63,24 @@ function listenBrowser(o: {track?: MediaStreamTrack; onText: OnText; onFinal?: (
 }
 
 // ------------------------------------------------------------------ nutqni tanish: shu qurilmadagi model (yozilayotgan ovozdan)
-/** Jonli matn holati (panel pastidagi kichik yozuv): nima bo'layotganini telefonda ko'rish uchun. */
-type DevStat = {sec: number; wall: number; vol: number; runs: number; quiet: number; empty: number; ms: number; busy: boolean; raw: string; ctx: string; via: string};
 // Ovozni AudioWorklet orqali olamiz: u ovoz oqimida ishlaydi va asosiy oqim band bo'lganda bo'laklarni tashlab ketmaydi
-// (ScriptProcessor telefonda bo'laklarni yo'qotardi: 29 soniyadan 17 soniyasi yetib kelgan). Bo'lmasa — ScriptProcessor.
+// (ScriptProcessor bo'laklarni yo'qotishi mumkin). Bo'lmasa — ScriptProcessor.
 const WORKLET_SRC = `registerProcessor('toza-tap', class extends AudioWorkletProcessor {
   process(inputs) { const c = inputs[0] && inputs[0][0]; if(c && c.length) this.port.postMessage(c.slice(0)); return true; }
 });`;
 const workletReady = new WeakMap<BaseAudioContext, Promise<void>>();
-function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onError: (e: string) => void, onStat?: (s: DevStat) => void): Live {
-  const ctx = source.context as AudioContext, rate = ctx.sampleRate, t0wall = performance.now();
+function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onError: (e: string) => void): Live {
+  const ctx = source.context as AudioContext, rate = ctx.sampleRate;
   const mute = ctx.createGain();
   mute.gain.value = 0;
-  let chunks: Float32Array[] = [], len = 0, committed = '', current = '', busy: Promise<void> | null = null, stopped = false, fails = 0, total = 0;
-  const st: DevStat = {sec: 0, wall: 0, vol: 0, runs: 0, quiet: 0, empty: 0, ms: 0, busy: false, raw: '', ctx: '', via: ''};
-  const stat = () => { st.sec = total / rate; st.wall = (performance.now() - t0wall) / 1000; st.ctx = ctx.state === 'running' ? '' : ctx.state; onStat?.(st); };
-  const push = (d: Float32Array) => { if(!stopped) { chunks.push(d); len += d.length; total += d.length; } };
+  let chunks: Float32Array[] = [], len = 0, committed = '', current = '', busy: Promise<void> | null = null, stopped = false, fails = 0;
+  const push = (d: Float32Array) => { if(!stopped) { chunks.push(d); len += d.length; } };
   let node: AudioNode | undefined;
   const useProcessor = () => {
     if(stopped || node) return;
     const proc = ctx.createScriptProcessor(4096, 1, 1);
     proc.onaudioprocess = (e) => push(new Float32Array(e.inputBuffer.getChannelData(0)));
-    node = proc; st.via = 'sp';
+    node = proc;
     try { source.connect(proc); proc.connect(mute); mute.connect(ctx.destination); } catch(e: any) { onError(e?.message || 'audio'); }
   };
   if(ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
@@ -97,7 +93,7 @@ function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onErro
       if(stopped || node) return;
       const w = new AudioWorkletNode(ctx, 'toza-tap', {numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit'});
       w.port.onmessage = (e) => push(e.data as Float32Array);
-      node = w; st.via = 'aw';
+      node = w;
       source.connect(w); w.connect(mute); mute.connect(ctx.destination);
     }).catch(() => { workletReady.delete(ctx); useProcessor(); });
   } else useProcessor();
@@ -109,18 +105,11 @@ function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onErro
   const run = async(final = false) => {
     if(len < rate * (final ? 0.4 : 1)) return;
     const {n, pcm} = take();
-    st.vol = rms(pcm);
-    if(st.vol < 0.004) { st.quiet++; stat(); return; }        // jimlik: model o'ylab topmasin
-    const t0 = performance.now();
-    st.busy = true; stat();
+    if(rms(pcm) < 0.004) return;                              // jimlik: model o'ylab topmasin
     try {
-      const r = await transcribePcm(pcm);
-      current = r.text; st.raw = r.raw.trim().slice(0, 40);
-      if(!r.text) st.empty++;
+      current = (await transcribePcm(pcm)).text;
       fails = 0;
-    } catch(e: any) { st.busy = false; stat(); if(++fails === 2) onError(e?.message || 'model'); return; }
-    finally { st.runs++; st.ms = performance.now() - t0; }
-    st.busy = false; stat();
+    } catch(e: any) { if(++fails === 2) onError(e?.message || 'model'); return; }
     // 24 soniyadan uzun bo'lsa: shu bo'lakni yakunlab, yangisini boshlaymiz (model bir martada 30 soniyani eshitadi)
     if(!final && len > rate * 24) {
       committed = (committed + ' ' + current).trim(); current = '';
@@ -128,7 +117,7 @@ function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onErro
     }
     if(!stopped || final) onText(committed, current);
   };
-  const tick = window.setInterval(() => { if(!busy && !stopped) stat(); if(!busy && !stopped) busy = run().finally(() => { busy = null; }); }, 1500);
+  const tick = window.setInterval(() => { if(!busy && !stopped) busy = run().finally(() => { busy = null; }); }, 1500);
   const detach = () => { clearInterval(tick); try { if(node) { source.disconnect(node); node.disconnect(); } mute.disconnect(); } catch{ /* uzilgan */ } };
   return {
     stop: () => { stopped = true; detach(); },
@@ -147,7 +136,7 @@ const errText = (e: string) => e === 'not-allowed' || e === 'service-not-allowed
   e === 'audio-capture' ? 'Mikrofon band.' : 'Matnga aylantirib bo\'lmadi: ' + e;
 
 // ------------------------------------------------------------------ panel (Telegram kabi: tugmalar qatori + yorqin karta)
-type Panel = {root: HTMLElement; card: HTMLElement; done: HTMLElement; fresh: HTMLElement; chips: HTMLElement; note: HTMLElement; lang: HTMLElement; tag: HTMLElement};
+type Panel = {root: HTMLElement; card: HTMLElement; done: HTMLElement; fresh: HTMLElement; chips: HTMLElement; note: HTMLElement; lang: HTMLElement};
 let panel: Panel | null = null;
 function placeAbove(el: HTMLElement) {
   const ci = document.querySelector<HTMLElement>('.chat.active .chat-input-container, .chat.active .chat-input') || document.querySelector<HTMLElement>('.chat-input');
@@ -184,12 +173,12 @@ function openPanel(o: {kind: 'rec' | 'dict'; onSend?: () => void; onEdit?: () =>
   const card = h('div', 'tz-dcard');
   card.setAttribute('role', 'status');
   card.setAttribute('aria-live', 'polite');
-  const done = h('span', 'tz-dcard-done'), fresh = h('span', 'tz-dcard-fresh'), caret = h('i', 'tz-dcard-caret'), note = h('div', 'tz-dcard-note'), tag = h('div', 'tz-dcard-tag');
-  card.append(done, fresh, caret, note, tag);
+  const done = h('span', 'tz-dcard-done'), fresh = h('span', 'tz-dcard-fresh'), caret = h('i', 'tz-dcard-caret'), note = h('div', 'tz-dcard-note');
+  card.append(done, fresh, caret, note);
   if(o.onEdit) { card.title = 'Bosing: matnni tahrirlash'; guard(card, o.onEdit); }
   root.append(chips, card);
   document.body.append(root);
-  panel = {root, card, done, fresh, chips, note, lang, tag};
+  panel = {root, card, done, fresh, chips, note, lang};
   setNote(o.kind === 'rec' ? 'Gapiring…' : 'Gapiring, matn o\'zi yoziladi…');
   placeAbove(root);
 }
@@ -202,9 +191,6 @@ function paintPanel(done: string, fresh: string) {
   panel.card.classList.toggle('tz-has', !!(d || f));
   placeAbove(panel.root);
 }
-/** Kartaning pastida kichik yozuv: matnni kim chiqaryapti (xatoni aniqlash uchun ham). */
-const BUILD = String((import.meta as any).env?.VITE_TOZA_BUILD || '').slice(0, 12);
-function setTag(t: string) { if(panel) panel.tag.textContent = t + (BUILD ? ' · ' + BUILD : ''); }
 function setNote(t: string, err = false, action?: [string, () => void]) {
   if(!panel) return;
   panel.note.replaceChildren(t);
@@ -273,8 +259,13 @@ function stopBlob() {
 
 // ------------------------------------------------------------------ ovozli xabar yozilayotganda (patches/0007)
 let rec: {live?: Live; source?: MediaStreamAudioSourceNode; gen: number} | null = null, gen = 0;
-/** Qaysi yo'l: kompyuterda brauzer, telefonda (yoki brauzerda tanish yo'q bo'lsa) shu qurilmadagi model. */
-const useDevice = () => { try { if(localStorage.getItem(LS_DEV)) return true; } catch{ /* yo'q */ } return IS_MOBILE || !SR; };
+/**
+ * Yozish paytidagi matn faqat kompyuterda. Telefonda o'chirilgan: brauzer tanishi mikrofonni band qiladi (ovozli xabar jim
+ * yoziladi), qurilmadagi Whisper esa telefonda sekin (bir o'tish ~8 s) va o'zbekchani tanimaydi (#38, #39 tashxisi).
+ */
+export const liveAvailable = () => !IS_MOBILE;
+/** Kompyuterda: brauzer tanishi; u ishlamasa (yoki yo'q bo'lsa) shu qurilmadagi model. */
+const useDevice = () => { try { if(localStorage.getItem(LS_DEV)) return true; } catch{ /* yo'q */ } return !SR; };
 
 function startLive(source?: MediaStreamAudioSourceNode) {
   if(!rec) return;
@@ -283,10 +274,9 @@ function startLive(source?: MediaStreamAudioSourceNode) {
   paintPanel('', '');
   if(useDevice()) {
     if(!source) { setNote('Mikrofon oqimi topilmadi.', true); return; }
-    setTag('Shu qurilmada · ' + MODELS.find((x) => x.id === sttPrefs().model)!.name);
     if(!modelReady()) {
       const m = MODELS.find((x) => x.id === sttPrefs().model)!;
-      setNote(`Telefonda yozish paytida matn shu qurilmadagi model bilan chiqadi (bir marta yuklanadi, ${m.size}). `, false, ['Yuklab olish', () => {
+      setNote(`Brauzer matn chiqara olmadi. Shu qurilmadagi model bilan chiqarish mumkin (bir marta yuklanadi, ${m.size}). `, false, ['Yuklab olish', () => {
         setNote('Yuklanmoqda… 0%');
         downloadModel(m.id, (l, t) => { if(rec?.gen === my && t) setNote(`Yuklanmoqda… ${Math.floor(l / t * 100)}%`); })
           .then(() => { if(rec?.gen === my) { setNote('Gapiring…'); startLive(source); } })
@@ -300,18 +290,11 @@ function startLive(source?: MediaStreamAudioSourceNode) {
       .then(() => {
         if(rec?.gen !== my) return;
         setNote('Gapiring…');
-        const name = MODELS.find((x) => x.id === sttPrefs().model)!.name;
-        rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); }, (s) => {
-          if(rec?.gen !== my) return;
-          // masalan: «Tez · wasm · 9/10s aw · ovoz 0.031 · 3 marta (1 bo'sh) · 2.4s»
-          setTag(`${name} · ${sttDevice || '?'} · ${Math.round(s.sec)}/${Math.round(s.wall)}s ${s.via} · ovoz ${s.vol.toFixed(3)} · ${s.runs} marta${s.empty ? ` (${s.empty} bo'sh)` : ''}${s.quiet ? ` · jim ${s.quiet}` : ''}${s.runs ? ` · ${(s.ms / 1000).toFixed(1)}s` : ''}${s.ctx ? ` · audio ${s.ctx}` : ''}${s.busy ? ' · ishlayapti…' : ''}${s.raw ? ` · «${s.raw}»` : ''}`);
-          if(s.busy && !s.runs && panel && !panel.card.classList.contains('tz-has')) setNote('Matnga aylantirilmoqda…');
-        });
+        rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); });
       })
       .catch((e) => { if(rec?.gen === my) setNote('Model ishga tushmadi: ' + (e?.message || e), true); });
     return;
   }
-  setTag('Brauzer');
   const track = source?.mediaStream?.getAudioTracks?.()[0];
   let heard = false, waits = 0;
   // brauzer 6 soniyada hech narsa bermasa (mikrofon band, xizmat yo'q): shu qurilmadagi modelga o'tamiz va eslab qolamiz
@@ -334,7 +317,7 @@ function startLive(source?: MediaStreamAudioSourceNode) {
 /** tweb ovoz yozishni boshlaganda chaqiradi (mikrofon oqimi tayyor bo'lgach). */
 export function tozaRecStart(source?: MediaStreamAudioSourceNode) {
   try { startBlob(source); } catch{ /* animatsiya muhim emas */ }
-  if(!sttPrefs().live) return;
+  if(!sttPrefs().live || !liveAvailable()) return;
   stopRec();
   rec = {source, gen: ++gen};
   const my = rec.gen;
@@ -426,5 +409,5 @@ export function startDictation() {
   window.addEventListener('resize', () => { if(panel) placeAbove(panel.root); });
   document.addEventListener('visibilitychange', () => { if(document.hidden && dict) stopDict(); });
 }
-/** Telefonda yozish paytidagi matn shu qurilmadagi model bilan chiqadi. */
-export const liveNeedsModel = () => useDevice();
+/** Kompyuterda yozish paytidagi matn shu qurilmadagi model bilan chiqadimi (brauzer tanishi yo'q yoki ishlamagan). */
+export const liveNeedsModel = () => liveAvailable() && useDevice();
