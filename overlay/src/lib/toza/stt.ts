@@ -39,17 +39,18 @@ const saveCache = () => lsSet(LS_CACHE, JSON.stringify(getCache().toJSON()));
 // Ishchi alohida oqimda: model yuklanishi va tanish interfeysni qotirmaydi.
 const WORKER_SRC = `
 let tf, asr, cur = '', dev = '';
-async function load(repo, onProgress) {
+async function load(repo, onProgress, wantGpu) {
   tf ||= await import(${JSON.stringify(TF_URL)});
   tf.env.allowLocalModels = false;
-  if(asr && cur === repo) return asr;
+  const key = repo + (wantGpu ? '|gpu' : '|cpu');
+  if(asr && cur === key) return asr;
   asr = null; cur = '';
-  const gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
+  const gpu = !!(wantGpu && self.navigator && navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
   const opts = (dev) => ({device: dev, dtype: dev === 'webgpu' ? {encoder_model: 'fp32', decoder_model_merged: 'q4'} : 'q8', progress_callback: onProgress});
   dev = gpu ? 'webgpu' : 'wasm';
   try { asr = await tf.pipeline('automatic-speech-recognition', repo, opts(dev)); }
   catch(e) { if(!gpu) throw e; dev = 'wasm'; asr = await tf.pipeline('automatic-speech-recognition', repo, opts('wasm')); }
-  cur = repo;
+  cur = key;
   return asr;
 }
 self.onmessage = async ({data}) => {
@@ -61,7 +62,7 @@ self.onmessage = async ({data}) => {
     if(b) self.postMessage({id, type: 'progress', loaded: a, total: b});
   };
   try {
-    const pipe = await load(data.repo, onProgress);
+    const pipe = await load(data.repo, onProgress, data.gpu);
     if(type === 'load') { self.postMessage({id, type: 'done', dev}); return; }
     const opts = data.stream ? {task: 'transcribe'} : {task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: false};
     if(data.language) opts.language = data.language;
@@ -88,11 +89,18 @@ function getWorker() {
   worker.onerror = (e) => { for(const w of waiting.values()) w.reject(new Error(e.message || 'model kutubxonasi yuklanmadi (cdn.jsdelivr.net ochilmadi)')); waiting.clear(); worker?.terminate(); worker = undefined; };
   return worker;
 }
+/**
+ * Telefonda WebGPU ishlatilmaydi: telefon videokartalarida (Mali, Adreno) Whisper'ning q4 dekoderi buzuq natija beradi
+ * (17 soniya gapga «Dh»). Telefonda model protsessorda (WASM, q8) ishlaydi. Majburlash: localStorage toza_stt_gpu = '1' yoki '0'.
+ */
+const MOBILE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || !!(navigator as any).userAgentData?.mobile ||
+  (navigator.maxTouchPoints > 0 && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch{ return false; } })()));
+const useGpu = () => { const v = lsGet('toza_stt_gpu'); return v === '1' ? true : v === '0' ? false : !MOBILE; };
 function ask(msg: any, progress?: (l: number, t: number) => void, transfer: Transferable[] = []): Promise<string> {
   const id = ++seq;
   return new Promise((resolve, reject) => {
     waiting.set(id, {resolve, reject, progress});
-    getWorker().postMessage({...msg, id}, transfer);
+    getWorker().postMessage({...msg, gpu: useGpu(), id}, transfer);
   });
 }
 
