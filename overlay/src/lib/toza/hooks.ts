@@ -19,6 +19,7 @@ import {startSelectionBar} from './selbar';
 import {startRoundCamera} from './roundcam';
 import {startHoldRecord} from './holdrec';
 import {startAnim} from './anim';
+import {startDictation} from './dict';
 import {startMobileNav} from './mobile';
 import {startCallBoost} from './calls';
 import {startNet} from './net';
@@ -401,6 +402,7 @@ export function startTozaBackup() {
     try { startSelectionBar(); } catch{ /* tezkor belgilash muhim emas */ }
     try { startRoundCamera(); } catch{ /* kamera almashtirish muhim emas */ }
     try { startHoldRecord(); } catch{ /* bosib turib yozish muhim emas */ }
+    try { startDictation(); } catch{ /* diktovka muhim emas */ }
     try { startCallBoost(); } catch{ /* qo'ng'iroq yordamchilari muhim emas */ }
     try { startNet(); } catch{ /* aloqa yordamchilari muhim emas */ }
     import('./biz').then((m) => m.startBiz()).catch((): void => undefined);     // Sharpa (Business) orqali Toza yopiq paytda ushlanganlar

@@ -6,9 +6,9 @@ import {ensureStyle} from './style';
 
 export type AnimStyle = 'soft' | 'pop' | 'slide';
 export type AnimSpeed = 'slow' | 'normal' | 'fast';
-export type AnimPrefs = {on: boolean; style: AnimStyle; speed: AnimSpeed; msg: boolean; btn: boolean; list: boolean; pop: boolean};
+export type AnimPrefs = {on: boolean; style: AnimStyle; speed: AnimSpeed; msg: boolean; btn: boolean; list: boolean; pop: boolean; rec: boolean};
 const LS = 'toza_anim';
-const DEF: AnimPrefs = {on: true, style: 'soft', speed: 'normal', msg: true, btn: true, list: true, pop: true};
+const DEF: AnimPrefs = {on: true, style: 'soft', speed: 'normal', msg: true, btn: true, list: true, pop: true, rec: true};
 const read = (): Partial<AnimPrefs> => { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch{ return {}; } };
 export const animPrefs = (): AnimPrefs => ({...DEF, ...read()});
 export function setAnimPrefs(p: Partial<AnimPrefs>) {

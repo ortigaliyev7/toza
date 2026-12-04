@@ -22,6 +22,7 @@ import {playerPrefs, setPlayerPrefs} from './player';
 import {featureOn, setFeature} from './features';
 import {animPrefs, previewAnim, setAnimPrefs} from './anim';
 import {profileDesignView} from './design';
+import {sttSummary} from './stt-ui';
 import type {AnimPrefs, AnimSpeed, AnimStyle} from './anim';
 import {accMuted, accounts, currentRoute, install, installState, netMode, probeAll, routeLabel, setAccMuted, setNetMode, setSlow, setSlowAuto, slowAuto, slowOn, switchTo} from './net';
 import {setTurnConf, turnConf, validTurnUrl} from './call-net';
@@ -171,6 +172,7 @@ export function openTozaSettings() {
         check('Dumaloq videoda kamera almashtirish', 'Yozayotganda old/orqa kamera tugmasi.', () => featureOn('roundcam'), (v) => setFeature('roundcam', v), 'flip'),
         h('div', {className: 'tz-hint'}, (isStrict() ? '' : 'Ko\'rinmas rejim, ') + 'Ko\'z asrash va lotin/kirill yuqoridagi o\'z bo\'limlarida o\'chiriladi.')),
       sec('Qulayliklar',
+        nav('mic', 'Matnga aylantirish', sttSummary(), () => { close(); import('./stt-ui').then((m) => m.openSttSettings(false, () => openTozaSettings())); }),
         nav('bell', 'Kalit so\'zlar', kwOn ? `Yoqilgan · ${kwN} ta so'z` : 'O\'chiq', () => viewKeywords()),
         nav('abc', 'Lotin ↔ Kirill', scriptSummary(), () => viewTranslit())),
       sec('Telegram\'ning o\'zida',
@@ -289,7 +291,7 @@ export function openTozaSettings() {
       });
     };
     const set = (p: Partial<AnimPrefs>) => { setAnimPrefs(p); play(); };
-    const part = (k: 'msg' | 'btn' | 'list' | 'pop', ic: string, label: string, s: string) => check(label, s, () => animPrefs()[k], (v) => set({[k]: v}), ic);
+    const part = (k: 'msg' | 'btn' | 'list' | 'pop' | 'rec', ic: string, label: string, s: string) => check(label, s, () => animPrefs()[k], (v) => set({[k]: v}), ic);
     sub('Animatsiyalar',
       check('Animatsiyalar', 'Yengil jonlantirish. Telegram\'da «Animatsiyalar» o\'chiq bo\'lsa yoki telefonda «harakatni kamaytirish» yoqilgan bo\'lsa ishlamaydi.', () => animPrefs().on, (v) => set({on: v}), 'spark'),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Uslub'),
@@ -302,7 +304,8 @@ export function openTozaSettings() {
         part('msg', 'chat', 'Yangi xabar', 'Kelgan xabar chatda jonlanib chiqadi.'),
         part('btn', 'tune', 'Tugmalar', 'Bosganda tugma biroz kichrayadi, kalitlar sakrab o\'tadi.'),
         part('list', 'users', 'Chatlar ro\'yxati', 'Chatni bosganda yengil bosilish effekti.'),
-        part('pop', 'spark', 'Toza oynalari', 'Sozlamalar, yangilanish xabari va belgilash qatori chiqishi.'))
+        part('pop', 'spark', 'Toza oynalari', 'Sozlamalar, yangilanish xabari va belgilash qatori chiqishi.'),
+        part('rec', 'mic', 'Ovoz yozish', 'Ovozli xabar yozayotganda mikrofon atrofida ovozingizga qarab to\'lqinlanadigan doiralar.'))
     );
     play();
   }

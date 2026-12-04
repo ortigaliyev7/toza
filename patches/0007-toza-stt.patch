@@ -1,0 +1,53 @@
+diff --git a/src/components/audioTranscription.tsx b/src/components/audioTranscription.tsx
+index 93f4d7f..0814138 100644
+--- a/src/components/audioTranscription.tsx
++++ b/src/components/audioTranscription.tsx
+@@ -12,6 +12,7 @@ import anchorCallback from '@helpers/dom/anchorCallback';
+ import A11yButton from '@components/a11yButton';
+ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
+ import changeBubble from '@components/chat/changeBubble';
++import {tozaTranscribe} from '@lib/toza/stt';
+ 
+ 
+ /**
+@@ -192,6 +193,12 @@ export default function createAudioTranscription(options: {
+       return;
+     }
+ 
++    // Toza: Premium'siz ham — Telegram'ning bepul urinishlari, so'ng shu qurilmadagi model (lib/toza/stt.ts)
++    if(tozaTranscribe(message, () => setState('status', 'idle'))) {
++      setState('status', 'loading');
++      return;
++    }
++
+     if(!rootScope.getPremium()) {
+       toastNew({
+         langPackKey: 'AudioAndVideoTranscription.PremiumAlert',
+diff --git a/src/components/chat/recording/chatRecording.ts b/src/components/chat/recording/chatRecording.ts
+index 7e219dc..08f764d 100644
+--- a/src/components/chat/recording/chatRecording.ts
++++ b/src/components/chat/recording/chatRecording.ts
+@@ -14,6 +14,7 @@ import {ChatType} from '../chatType';
+ import opusDecodeController from '@lib/opusDecodeController';
+ import VoiceWaveformAnalyser from '@helpers/voiceWaveformAnalyser';
+ import LiveWaveformAnalyser from '@helpers/voiceRecorder/liveWaveformAnalyser';
++import {tozaRecStart, tozaRecStop} from '@lib/toza/dict';
+ import NativeVoiceRecorder, {isNativeVoiceRecorderSupported} from '@helpers/voiceRecorder/nativeVoiceRecorder';
+ import NativeVideoRecorder, {isNativeVideoRecorderSupported} from '@helpers/videoRecorder/nativeVideoRecorder';
+ import VoiceRecordingPanel from '@components/chat/voiceRecording/voiceRecordingPanel';
+@@ -836,6 +837,7 @@ export default class ChatRecording {
+     if(value) this.input.setMessageInputExpanded(false);
+ 
+     this.active = value;
++    if(!value) try { tozaRecStop(); } catch(e) {}
+     this.input.inputState.set({isRecording: value});
+     this.input.setShrinking(this.active, ['is-recording']);
+     this.input.onRecordingChange(value);
+@@ -1101,6 +1103,7 @@ export default class ChatRecording {
+       this.liveWaveformAnalyser.onpeak = (peak) => {
+         this.voiceRecordingPanel?.pushPeak(peak);
+       };
++      try { tozaRecStart(sourceNode); } catch(e) {} // Toza: diktovka va yozish animatsiyasi
+ 
+       this.startRecordingTimerLoop();
+     }).catch((e: Error) => {
