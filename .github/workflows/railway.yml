@@ -1,0 +1,45 @@
+# Saytni Railway'ga avtomatik chiqarish: asosiy branchga har bir o'zgarish tushganda (Railway'ning o'z GitHub ulanishi ishlamasa ham).
+# Bir martalik sozlash — GitHub → Settings → Secrets and variables → Actions:
+#   Secret:   RAILWAY_TOKEN   — Railway → loyiha → Settings → Tokens → «Create» (production muhiti uchun loyiha tokeni)
+#   Variable: RAILWAY_SERVICE — (ixtiyoriy) Railway'dagi xizmat nomi, standart: toza
+# Token qo'yilmagan bo'lsa ish o'tkazib yuboriladi (xato bermaydi). Qo'lda: Actions → «Saytga chiqarish» → Run workflow.
+name: Saytga chiqarish
+
+on:
+  push:
+    branches: [claude/exciting-goodall-7bsv04]
+    paths-ignore: ["android/**", "docs/**", ".claude/**", "graphify-out/**", "**/*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: railway-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      SERVICE: ${{ vars.RAILWAY_SERVICE || 'toza' }}
+    steps:
+      - name: Token bormi
+        id: tok
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::warning::RAILWAY_TOKEN qo'yilmagan — saytga chiqarish o'tkazib yuborildi (izoh fayl boshida)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.tok.outputs.ok == 'true'
+      - name: Railway CLI
+        if: steps.tok.outputs.ok == 'true'
+        run: npm install -g @railway/cli@5.74.1
+      - name: Railway'ga yuklash va yig'ish
+        if: steps.tok.outputs.ok == 'true'
+        run: railway up --ci --service "$SERVICE"
