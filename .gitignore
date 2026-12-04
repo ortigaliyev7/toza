@@ -2,3 +2,6 @@
 dist/
 .env.local
 .env
+
+# graphify (umumiy miya): har sessiyada qayta quriladi, commit qilinmaydi
+graphify-out/
