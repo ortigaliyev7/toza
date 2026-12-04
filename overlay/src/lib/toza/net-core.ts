@@ -181,3 +181,20 @@ export function pickRoute(i: RouteInput): string {
   if(best) return best.url;
   return i.direct >= 0 ? '' : i.current;
 }
+
+// ---------------------------------------------------------------- qo'ng'iroqda «Toza rejimi» (calls.ts)
+/** Toza rejimida o'z videomiz: o'lcham kichraymaydi (tasvir tiniq qoladi), aloqa zaiflashsa kadr tezligi va bitreyt kamayadi.
+ *  Faqat «juda zaif» aloqada o'lcham biroz kichrayadi, aks holda video umuman qotib qoladi. */
+export function sharpCap(t: Tier): NonNullable<VideoCap> {
+  if(t === 'good') return {maxBitrate: 2500000, scaleResolutionDownBy: 1, maxFramerate: 30};
+  if(t === 'ok') return {maxBitrate: 1200000, scaleResolutionDownBy: 1, maxFramerate: 24};
+  if(t === 'weak') return {maxBitrate: 600000, scaleResolutionDownBy: 1, maxFramerate: 15};
+  return {maxBitrate: 250000, scaleResolutionDownBy: 1.5, maxFramerate: 12};
+}
+
+/** Tiniqlashtirish filtri telefonni qiynamasin: kadrlar orasidagi vaqtlar o'rtachasi (median) 45 ms dan oshsa — yengil rejim. */
+export function tooHeavy(frameGaps: number[]): boolean {
+  if(frameGaps.length < 30) return false;
+  const s = [...frameGaps].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)] > 45;
+}

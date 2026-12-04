@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {tierOf, videoCap, TierSmoother, FallbackTracker, FreezeDetector, looksSlow, packBackup, unpackBackup, backupKey, BackupError, isRuZone, relayOrigin, parseRelays, pickRoute} from '../overlay/src/lib/toza/net-core.ts';
+import {tierOf, videoCap, TierSmoother, FallbackTracker, FreezeDetector, looksSlow, packBackup, unpackBackup, backupKey, BackupError, isRuZone, relayOrigin, parseRelays, pickRoute, sharpCap, tooHeavy} from '../overlay/src/lib/toza/net-core.ts';
 
 test('aloqa darajasi', () => {
   assert.equal(tierOf({kbps: 2000, loss: 0, rtt: 60}), 'good');
@@ -117,4 +117,14 @@ test('ko\'prik tanlovi zaxira fayliga kirmaydi', () => {
   assert.equal(backupKey('toza_bridge'), false);
   assert.equal(backupKey('toza_relays'), false);
   assert.equal(backupKey('toza_net_mode'), true);
+});
+
+test('Toza rejimi: tiniq video', () => {
+  assert.equal(sharpCap('good').scaleResolutionDownBy, 1);
+  assert.equal(sharpCap('weak').scaleResolutionDownBy, 1);           // zaif aloqada ham o'lcham saqlanadi
+  assert.ok(sharpCap('weak').maxFramerate < sharpCap('good').maxFramerate);
+  assert.ok(sharpCap('good').maxBitrate > videoCap('ok').maxBitrate);
+  assert.equal(tooHeavy(Array(60).fill(16)), false);
+  assert.equal(tooHeavy(Array(60).fill(70)), true);
+  assert.equal(tooHeavy(Array(10).fill(70)), false);                // o'lchov yetarli emas
 });
