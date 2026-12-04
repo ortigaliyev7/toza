@@ -20,6 +20,7 @@ import {startSelectionBar} from './selbar';
 import {startRoundCamera} from './roundcam';
 import {startHoldRecord} from './holdrec';
 import {startAnim} from './anim';
+import {startDs} from './ds';
 import {startDictation} from './dict';
 import {startMobileNav} from './mobile';
 import {startCallBoost} from './calls';
@@ -403,6 +404,7 @@ export function startTozaBackup() {
   try { startScriptModes(); } catch{ /* lotin/kirill rejimlari muhim emas */ }
   try { mountQuickBar(); } catch{ /* tezkor tugmalar muhim emas */ }
   try { startEyeCare(); } catch{ /* ko'z asrash muhim emas */ }     // darrov: ekran bir lahza yorqin bo'lib ketmasin
+  try { startDs(); } catch{ /* dizayn tizimi muhim emas */ }
   try { startAnim(); } catch{ /* animatsiyalar muhim emas */ }
   try { startMobileNav(); } catch{ /* pastki panel muhim emas */ }
   // Qolganlari chatlar ro'yxati chizilgandan keyin, brauzer bo'sh turganda: ilova tezroq ochiladi

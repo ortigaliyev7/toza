@@ -52,6 +52,14 @@ Hammasi **brauzer ichida** ishlaydi, xabar matni serverga yuborilmaydi (zaxira n
 
 Qoidalar: tweb GPL-3.0 (kod ochiq qoladi), Telegram brendi/logotipidan foydalanilmaydi, spam/avtomatlashtirilgan suiiste'mol yo'q, tweb pin qilingan commit'da, o'zgartirishlar kichik (`overlay/` + `patches/`). Sinov: `node --experimental-strip-types --test tests/core.test.mjs`.
 
+## Premium dizayn va animatsiya tizimi
+Toza sozlamalari → Ko'rish → **Premium dizayn** (`overlay/src/lib/toza/ds.ts`, uslublar `ds-css.ts`, toza mantiq `ds-core.ts`, imo-ishoralar `gestures.ts`):
+- Ranglar tweb'ning o'z `applyAppColor` funksiyasi orqali: aksent iOS ko'k `#0A84FF`, kunduzi yumshoq kulrang fon, tunda grafit (`#151618`/`#1E1F22`). Rangli/maxsus mavzuda fon saqlanadi. Shrift: SF Pro (Apple), boshqalarda Inter (`overlay/public/assets/fonts/inter/`, OFL).
+- Vaqtlar (`MOTION`): tugma 120 ms, mikro 180, chat 300, pastki oyna 360, sahifa 380, chegara 450. Prujina CSS `linear()` bilan (GPU'da), 3% dan ortiq sakramaydi. tweb'ning JS bilan vaqtlangan o'tishlari davomiyligi o'zgarmaydi, faqat egri chizig'i.
+- Daraja: Reduce Motion yoki Telegram'da animatsiyalar o'chiq → harakat yo'q; kuchsiz qurilma (xotira, yadro, trafik tejash, batareya < 15%, sekin kadrlar) → shisha va murakkab effektlar o'chadi.
+- Chatni chapga surish: Arxiv / O'chirish (tweb'ning `editPeerFolders` va o'chirish oynasi); papkalar bo'lsa «avto» rejimda o'chiq. Tortib yangilash: `forceGetDifference`. Ulanish holati paneli, badge/yangi xabar signali, yuborilgan xabar animatsiyasi, tebranish (Android Vibration API, iOS 18+ switch).
+- Sinov: `tests/ds.test.mjs`, `tests/phone/specs/design.spec.ts` (sahifa `harness/ds.html`).
+
 ## Toza sozlamalari
 Chap menyu → **Toza sozlamalari** (`overlay/src/lib/toza/settings.ts`, sozlamalar `prefs.ts`, hammasi localStorage'da):
 - **Ko'rinmas rejim**: «o'qildi» (va ovoz «tinglandi») yubormaslik, «yozmoqda» yubormaslik, doim «offlayn», hikoyani yashirin ko'rish. tweb ishchisida (`patches/0002-toza-ghost.patch`, bayroqlar `flags.ts`): o'qish faqat mahalliy bo'ladi; chatdagi «👁 O'qildi yuborish» tugmasi yoki «O'qilgan deb belgilash» serverga yuboradi.

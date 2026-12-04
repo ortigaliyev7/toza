@@ -14,6 +14,7 @@ import {icon} from './icons';
 import {featureOn, FEATURES_EVENT} from './features';
 import {profileDesignView} from './design';
 import {openFeed, closeFeed, feedOpen} from './feed';
+import {haptic} from './ds';
 
 const g = () => hotReloadGuard as any;
 const h = (tag: string, cls = '', ...kids: (Node | string)[]) => { const el = document.createElement(tag); if(cls) el.className = cls; kids.forEach((k) => el.append(k)); return el; };
@@ -46,8 +47,19 @@ function avatar(peerId: any, size: number, accountNumber?: number): HTMLElement 
 
 // ---------------------------------------------------------------- profil sahifasi
 let page: HTMLElement | null = null;
-const markTab = (t: string) => bar?.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === t));
-function closeProfile() { page?.remove(); page = null; markTab(feedOpen() ? 'feed' : 'chats'); }
+function closeProfile() { page?.remove(); page = null; setActive(feedOpen() ? 'feed' : 'chats'); }
+const markTab = (t: string) => setActive(t);
+/** Faol bo'limni belgilaydi va suzuvchi indikatorni (dizayn tizimida) unga suradi. */
+function setActive(t: string) {
+  bar?.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === t));
+  syncInd();
+}
+function syncInd() {
+  const ind = bar?.querySelector<HTMLElement>('.tz-tabbar-ind'), b = bar?.querySelector<HTMLElement>('.tz-tabbar-btn.on');
+  if(!ind || !b) return;
+  ind.style.setProperty('--x', b.offsetLeft + 'px');
+  ind.style.setProperty('--w', b.offsetWidth + 'px');
+}
 
 async function coverBg(user: any): Promise<string> {
   const id = user?.profile_color?.color;
@@ -66,7 +78,7 @@ async function openProfile(host: HTMLElement) {
   closeFeed();
   ensureStyle();
   const mgr = (rootScope as any).managers, myId = rootScope.myId;
-  markTab('profile');
+  setActive('profile');
   page = h('div', 'tz-mp');
   page.setAttribute('role', 'dialog'); page.setAttribute('aria-label', 'Profil');
   host.append(page);
@@ -187,7 +199,13 @@ function mountBar() {
   const badge = h('span', 'tz-tabbar-badge'); badge.hidden = true;
   const tab = (t: string, ic: Node, label: string, fn: (b: HTMLButtonElement) => any) => {
     const b = h('button', 'tz-tabbar-btn' + (t === 'chats' ? ' on' : ''), ic, h('span', '', label)) as HTMLButtonElement;
-    b.type = 'button'; b.dataset.t = t; b.onclick = () => fn(b);
+    b.type = 'button'; b.dataset.t = t;
+    b.onclick = () => {
+      haptic('select');
+      b.classList.remove('tz-hop'); void b.offsetWidth; b.classList.add('tz-hop');
+      setTimeout(() => b.classList.remove('tz-hop'), 400);
+      fn(b);
+    };
     bar!.append(b);
     return b;
   };
@@ -215,8 +233,13 @@ function mountBar() {
   prof.addEventListener('pointerdown', () => { held = false; timer = window.setTimeout(() => { held = true; try { navigator.vibrate?.(15); } catch{ /* yo'q */ } accountMenu(prof); }, 450); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => prof.addEventListener(ev, () => clearTimeout(timer)));
   prof.addEventListener('contextmenu', (e) => e.preventDefault());
+  const ind = h('span', 'tz-tabbar-ind'); ind.setAttribute('aria-hidden', 'true');
+  bar.prepend(ind);
+  bar.classList.add('tz-ind');
   host.append(bar);
   document.documentElement.classList.add('tz-tabbar-on');
+  requestAnimationFrame(syncInd);
+  window.addEventListener('resize', syncInd);
   unread(badge);
   rootScope.addEventListener('folder_unread' as any, (f: any) => { if(f?.id === 0) unread(badge); });
 }

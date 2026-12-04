@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toza — dizayn tizimi sinovi</title>
+<script>if(/[?&]night=1/.test(location.search)) document.documentElement.classList.add('night');</script>
+<style>
+  /* tweb (Telegram Web K) kunduzgi/tungi mavzusidagi asosiy o'zgaruvchilar va chatlar ro'yxatining soddalashtirilgan ko'rinishi */
+  :root{--primary-color:#3390ec;--surface-color:#fff;--background-color:#f4f4f5;--primary-text-color:#000;--secondary-text-color:#707579;--secondary-color:#c4c9cc;--border-color:#dfe1e5;--danger-color:#df3f40;--green-color:#70b768;--message-background-color:#fff;--avatar-online-color:#0ac630;--font-regular:"Roboto",-apple-system,sans-serif;--menu-box-shadow:0 .25rem .5rem .1rem rgba(0,0,0,.15);--menu-background-color:var(--surface-color)}
+  html.night{--primary-color:#8774e1;--surface-color:#212121;--background-color:#181818;--primary-text-color:#fff;--secondary-text-color:#aaa;--secondary-color:#707579;--border-color:#0f0f0f;--message-background-color:#212121}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--background-color);color:var(--primary-text-color);font-family:var(--font-regular)}
+  #column-left{height:100%;max-width:520px;margin:0 auto;background:var(--surface-color);position:relative;overflow:hidden}
+  .item-main{position:relative;height:100%;display:flex;flex-direction:column}
+  .sidebar-header{display:flex;flex-direction:column;gap:8px;padding:10px 14px 8px}
+  .sidebar-header .title{font-size:22px;font-weight:700}
+  .input-search-input{width:100%;height:40px;border-radius:20px;border:1px solid var(--border-color);background:var(--background-color);color:inherit;padding:0 14px;font:inherit;outline:0}
+  #folders-container{flex:1;min-height:0;position:relative}
+  #folders-container .scrollable{height:100%;overflow-y:auto;overscroll-behavior:contain}
+  .chatlist{list-style:none;margin:0;padding:0 0 90px}
+  .chatlist-chat{display:flex;align-items:center;gap:12px;height:72px;padding:0 14px;color:inherit;text-decoration:none;overflow:hidden}
+  .avatar{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px;position:relative}
+  .avatar.is-online:after{content:"";position:absolute;width:14px;height:14px;border-radius:50%;border:2px solid var(--surface-color);background:var(--avatar-online-color);right:0;bottom:2px}
+  .dialog-tx{flex:1;min-width:0}
+  .dialog-tx b{display:block;font-size:16px;font-weight:600}
+  .dialog-tx>span{display:block;color:var(--secondary-text-color);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dialog-subtitle-badge{min-width:22px;height:22px;border-radius:11px;padding:0 7px;background:var(--primary-color);color:#fff;font-size:13px;display:grid;place-items:center}
+  .peer-typing{display:inline-flex;gap:2px;align-items:center;color:var(--primary-color)}
+  .peer-typing-text-dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+  .btn-menu{position:fixed;right:14px;top:60px;min-width:200px;padding:6px 0;box-shadow:var(--menu-box-shadow);background:var(--menu-background-color);border-radius:10px;opacity:0;visibility:hidden;transform:scale(.8);transform-origin:top right;transition:opacity var(--btn-menu-transition),transform var(--btn-menu-transition),visibility var(--btn-menu-transition);z-index:20}
+  .btn-menu.active{opacity:1;visibility:visible;transform:scale3d(1,1,1)}
+  .btn-menu-item{display:flex;align-items:center;height:44px;padding:0 16px;font-size:15px}
+  .btn-menu-overlay{position:fixed;inset:0;z-index:19}
+  .toasts-container{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:30}
+  .toast{padding:.5rem 1rem;background:rgba(0,0,0,.66);color:#fff;border-radius:10px;opacity:0;transition:opacity .2s}
+  .toast.is-visible{opacity:1}
+</style>
+</head>
+<body class="animation-level-2">
+<div id="column-left"><div class="item-main">
+  <div class="sidebar-header"><div class="title">Chatlar</div><div class="input-search"><input class="input-search-input" placeholder="Qidiruv"></div></div>
+  <div id="folders-container"><div class="scrollable"><ul class="chatlist"></ul></div></div>
+</div></div>
+<div class="toasts-container"></div>
+<script type="module" src="out/ds-entry.js"></script>
+</body>
+</html>

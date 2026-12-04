@@ -102,7 +102,7 @@ position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align
 .tz-an-msg body:not(.animation-level-0) .bubble.tz-new .bubble-content-wrapper{animation:var(--tz-kf) calc(.34s * var(--tz-k, 1)) var(--tz-ease) both;transform-origin:0 100%}
 .tz-an body:not(.animation-level-0) .tz-an-demo .tz-new .bubble-content-wrapper{animation:var(--tz-kf) calc(.34s * var(--tz-k, 1)) var(--tz-ease) both;transform-origin:0 100%}
 .tz-an-btn body:not(.animation-level-0) :is(.btn-icon,.btn-circle,.btn-primary,.tz-main,.tz-chips button,.tz-seg button,.tz-selbar button){transition:transform calc(.12s * var(--tz-k, 1)) ease-out}
-.tz-an-btn body:not(.animation-level-0) :is(.btn-icon,.btn-circle,.btn-primary,.tz-main,.tz-chips button,.tz-seg button,.tz-selbar button):active{transform:scale(.9)}
+.tz-an-btn body:not(.animation-level-0) :is(.btn-icon,.btn-circle,.btn-primary,.tz-main,.tz-chips button,.tz-seg button,.tz-selbar button):active{transform:scale(.97)}
 .tz-an-btn body:not(.animation-level-0) .tz-sw::after{transition:transform calc(.22s * var(--tz-k, 1)) cubic-bezier(.3,1.4,.5,1),background-color .2s}
 .tz-an-list body:not(.animation-level-0) .chatlist-chat{transition:transform calc(.16s * var(--tz-k, 1)) ease-out}
 .tz-an-list body:not(.animation-level-0) .chatlist-chat:active{transform:scale(.97)}
