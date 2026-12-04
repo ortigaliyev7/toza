@@ -1,5 +1,5 @@
 // Telefondagi Telegram ko'rinishi (faqat tor ekranda, chatlar ro'yxati sahifasida):
-//  - pastki panel: Chatlar · Kontaktlar · Sozlamalar · Profil (Chatlar ustida o'qilmaganlar soni);
+//  - pastki panel: Chatlar · Yangiliklar · Kontaktlar · Sozlamalar · Profil (Chatlar ustida o'qilmaganlar soni);
 //  - «Profil» — rangli muqovali o'z profil sahifasi (Rasm belgilash, Tahrirlash, Sozlamalar; ⋮ menyu);
 //  - «Profil»ni bosib turish — akkauntlar ro'yxati va «Hisob qo'shish».
 // tweb'ning o'z oynalari (sozlamalar, kontaktlar, profilni tahrirlash) ochiladi, Toza faqat yo'l ko'rsatadi.
@@ -13,6 +13,7 @@ import {ensureStyle} from './style';
 import {icon} from './icons';
 import {featureOn, FEATURES_EVENT} from './features';
 import {profileDesignView} from './design';
+import {openFeed, closeFeed, feedOpen} from './feed';
 
 const g = () => hotReloadGuard as any;
 const h = (tag: string, cls = '', ...kids: (Node | string)[]) => { const el = document.createElement(tag); if(cls) el.className = cls; kids.forEach((k) => el.append(k)); return el; };
@@ -22,7 +23,7 @@ const userName = (u: any) => [u?.first_name, u?.last_name].filter(Boolean).join(
 
 // ---------------------------------------------------------------- tweb oynalarini ochish
 async function openTab(name: 'AppSettingsTab' | 'AppContactsTab' | 'AppEditProfileTab') {
-  closeProfile();
+  closeProfile(); closeFeed();
   const sb = g().appSidebarLeft, tabs = g().tabs;
   if(!sb || !tabs?.[name]) return;
   if(sb.closeEverythingInside?.()) await new Promise((r) => setTimeout(r, 200));
@@ -45,7 +46,8 @@ function avatar(peerId: any, size: number, accountNumber?: number): HTMLElement 
 
 // ---------------------------------------------------------------- profil sahifasi
 let page: HTMLElement | null = null;
-function closeProfile() { page?.remove(); page = null; bar?.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === 'chats')); }
+const markTab = (t: string) => bar?.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === t));
+function closeProfile() { page?.remove(); page = null; markTab(feedOpen() ? 'feed' : 'chats'); }
 
 async function coverBg(user: any): Promise<string> {
   const id = user?.profile_color?.color;
@@ -61,9 +63,10 @@ async function coverBg(user: any): Promise<string> {
 
 async function openProfile(host: HTMLElement) {
   if(page) return;
+  closeFeed();
   ensureStyle();
   const mgr = (rootScope as any).managers, myId = rootScope.myId;
-  bar?.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === 'profile'));
+  markTab('profile');
   page = h('div', 'tz-mp');
   page.setAttribute('role', 'dialog'); page.setAttribute('aria-label', 'Profil');
   host.append(page);
@@ -190,8 +193,14 @@ function mountBar() {
   };
   const chatsIc = h('span', 'tz-tabbar-ic', icon('chat', 24), badge);
   tab('chats', chatsIc, 'Chatlar', () => {
-    if(page) return;
+    if(page || feedOpen()) { closeProfile(); closeFeed(); return; }
     document.querySelector<HTMLElement>('#folders-container .tabs-tab.active .scrollable, #folders-container .scrollable')?.scrollTo({top: 0, behavior: 'smooth'});
+  });
+  tab('feed', icon('news', 24), 'Yangiliklar', () => {
+    if(feedOpen()) return;
+    closeProfile();
+    openFeed({host, onClose: () => markTab(page ? 'profile' : 'chats')});
+    markTab('feed');
   });
   tab('contacts', icon('contact', 24), 'Kontaktlar', () => openTab('AppContactsTab'));
   tab('settings', icon('gear', 24), 'Sozlamalar', () => openTab('AppSettingsTab'));
@@ -213,7 +222,7 @@ function mountBar() {
 }
 
 function unmountBar() {
-  closeProfile();
+  closeProfile(); closeFeed();
   bar?.remove(); bar = null;
   document.documentElement.classList.remove('tz-tabbar-on');
 }
