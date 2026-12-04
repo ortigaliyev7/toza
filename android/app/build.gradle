@@ -37,6 +37,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix '.sinov'          // sinov APK: Play'dagi uz.toza.app bilan to'qnashmaydi
+        }
         release {
             minifyEnabled false
             if (System.getenv('TOZA_KEYSTORE_FILE')) signingConfig signingConfigs.release

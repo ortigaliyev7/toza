@@ -1,0 +1,85 @@
+# Sinov APK: hali birlashtirilmagan PR'larni telefonda sinash uchun (egasi 2026-12-04 da rozi bo'ldi).
+# Asosiy saytga TEGMAYDI: shu branch Railway'dagi alohida «toza-sinov» xizmatiga chiqadi
+# (bo'lmasa yaratiladi, o'zgaruvchilar «toza» dan nusxalanadi), keyin o'sha manzilga qaraydigan
+# «Toza Sinov» APK (uz.toza.app.sinov, debug imzo) yig'iladi → Actions artifact.
+# Kerak bo'lmaganda: Railway → toza-sinov → Settings → Delete service.
+name: Sinov APK
+
+on:
+  push:
+    branches: [claude/project-thread-euagih]
+  workflow_dispatch:
+
+concurrency:
+  group: sinov-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sinov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      MAIN: ${{ vars.RAILWAY_SERVICE || 'toza' }}
+      SVC: toza-sinov
+    steps:
+      - uses: actions/checkout@v5
+      - name: Railway CLI
+        run: npm install -g @railway/cli@5.74.1
+      - name: «toza-sinov» xizmati (bo'lmasa yaratish, o'zgaruvchilarni nusxalash)
+        run: |
+          set -e
+          if ! railway variable list --service "$SVC" --json >/dev/null 2>&1; then
+            echo "«$SVC» yo'q — yaratiladi"
+            railway add --service "$SVC"
+          fi
+          railway variable list --service "$MAIN" --json > "$RUNNER_TEMP/main.json"
+          node -e '
+            const fs=require("fs"), v=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
+            const e=Object.entries(v).filter(([k])=>!k.startsWith("RAILWAY_"));
+            for (const [k,x] of e) fs.writeFileSync(process.argv[2]+"/v_"+k, String(x));
+            console.log("nusxalanadi:", e.map(([k])=>k).join(", "));' "$RUNNER_TEMP/main.json" "$RUNNER_TEMP"
+          for f in "$RUNNER_TEMP"/v_*; do
+            railway variable set "${f##*/v_}" --stdin --service "$SVC" --skip-deploys < "$f" >/dev/null
+            rm -f "$f"
+          done
+          rm -f "$RUNNER_TEMP/main.json"
+      - name: Saytni «toza-sinov» ga chiqarish
+        run: railway up --ci --service "$SVC"
+      - name: Sinov manzili
+        id: host
+        run: |
+          pick() { grep -oE '[a-z0-9-]+\.up\.railway\.app' "$1" | head -1; }
+          railway domain list --service "$SVC" --json > d.json 2>&1 || true
+          H=$(pick d.json)
+          if [ -z "$H" ]; then
+            railway domain --service "$SVC" --port 8080 --json > d.json 2>&1 || railway domain --service "$SVC" > d.json 2>&1 || true
+            H=$(pick d.json)
+          fi
+          [ -n "$H" ] || { cat d.json; echo "::error::manzil topilmadi"; exit 1; }
+          echo "Sinov sayti: https://$H"
+          echo "host=$H" >> "$GITHUB_OUTPUT"
+          echo "### Sinov sayti: https://$H" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: APK yig'ish (debug imzo)
+        working-directory: android
+        env:
+          TOZA_HOST: ${{ steps.host.outputs.host }}
+          TOZA_VERSION_CODE: ${{ github.run_number }}
+          TOZA_VERSION_NAME: sinov-${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/*.apk "$GITHUB_WORKSPACE/toza-sinov.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toza-sinov-apk
+          path: toza-sinov.apk
+          if-no-files-found: error
