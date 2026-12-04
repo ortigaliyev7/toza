@@ -17,7 +17,10 @@ import {LANGS, MODELS, capitalize, joinSpeech, levelFrom, resample, rms, speechL
 
 const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : undefined;
 export const dictSupported = () => !!SR;
-const IS_MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+// Telefonni aniqlash: Android Chrome ba'zan kompyuter UA'sini yuboradi («Kompyuter versiyasi»), shuning uchun sensorli ekranni ham hisobga olamiz
+const IS_MOBILE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || !!(navigator as any).userAgentData?.mobile ||
+  (navigator.maxTouchPoints > 0 && (() => { try { return matchMedia('(pointer: coarse)').matches; } catch{ return false; } })()));
+const LS_DEV = 'toza_live_device';
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch{ return false; } };
 const chatInput = (): any => (hotReloadGuard as any).appImManager?.chat?.input;
 const h = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; };
@@ -188,9 +191,10 @@ function toggleLangMenu(anchor: HTMLElement, onPick: () => void) {
 }
 
 // ------------------------------------------------------------------ to'lqin animatsiyasi
-let blob: HTMLElement | null = null, raf = 0;
+let blob: HTMLElement | null = null, raf = 0, peak = -1;   // peak: shu yozuvdagi eng baland ovoz (-1 — o'lchanmayapti)
 function startBlob(source?: MediaStreamAudioSourceNode) {
   stopBlob();
+  peak = -1;
   const a = animPrefs();
   if(!a.on || !a.rec || reduced()) return;
   const btn = document.querySelector<HTMLElement>('.chat.active .btn-send') || document.querySelector<HTMLElement>('.btn-send');
@@ -215,6 +219,7 @@ function startBlob(source?: MediaStreamAudioSourceNode) {
     el.style.setProperty('--tz-sz', `${r.width}px`);
     if(analyser && data) { analyser.getByteTimeDomainData(data as any); lv = levelFrom(data, lv); } else lv = 0.25 + Math.sin((t += 0.05)) * 0.1;
     el.style.setProperty('--tz-lv', lv.toFixed(3));
+    if(analyser) peak = Math.max(peak, lv);
     panel?.card.style.setProperty('--tz-lv', lv.toFixed(3));
     raf = requestAnimationFrame(tick);
   };
@@ -228,7 +233,7 @@ function stopBlob() {
 // ------------------------------------------------------------------ ovozli xabar yozilayotganda (patches/0007)
 let rec: {live?: Live; source?: MediaStreamAudioSourceNode; gen: number} | null = null, gen = 0;
 /** Qaysi yo'l: kompyuterda brauzer, telefonda (yoki brauzerda tanish yo'q bo'lsa) shu qurilmadagi model. */
-const useDevice = () => IS_MOBILE || !SR;
+const useDevice = () => { try { if(localStorage.getItem(LS_DEV)) return true; } catch{ /* yo'q */ } return IS_MOBILE || !SR; };
 
 function startLive(source?: MediaStreamAudioSourceNode) {
   if(!rec) return;
@@ -252,11 +257,22 @@ function startLive(source?: MediaStreamAudioSourceNode) {
     return;
   }
   const track = source?.mediaStream?.getAudioTracks?.()[0];
+  let heard = false, waits = 0;
+  // brauzer 6 soniyada hech narsa bermasa (mikrofon band, xizmat yo'q): shu qurilmadagi modelga o'tamiz va eslab qolamiz
+  const toDevice = (force = false) => {
+    if(heard || rec?.gen !== my) return;
+    // hali gapirilmagan bo'lsa (ovoz jim) — kutishda davom etamiz
+    if(!force && peak >= 0 && peak < 0.12 && ++waits < 3) { t = window.setTimeout(toDevice, 3000); return; }
+    try { localStorage.setItem(LS_DEV, '1'); } catch{ /* yo'q */ }
+    startLive(source);
+  };
+  let t = window.setTimeout(toDevice, 6000);
   rec.live = listenBrowser({
     track,
-    onText: (d, f) => { if(rec?.gen === my) paintPanel(d, f); },
-    onEnd: (err) => { if(err && rec?.gen === my) setNote(errText(err), true); }
+    onText: (d, f) => { if(rec?.gen === my) { if(d || f) { heard = true; clearTimeout(t); } paintPanel(d, f); } },
+    onEnd: (err) => { if(err && rec?.gen === my) { clearTimeout(t); toDevice(true); } }
   });
+  if(!rec.live) { clearTimeout(t); toDevice(true); }
 }
 
 /** tweb ovoz yozishni boshlaganda chaqiradi (mikrofon oqimi tayyor bo'lgach). */
