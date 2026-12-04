@@ -176,7 +176,7 @@ export function openTozaSettings() {
         nav('bell', 'Kalit so\'zlar', kwOn ? `Yoqilgan · ${kwN} ta so'z` : 'O\'chiq', () => viewKeywords()),
         nav('abc', 'Lotin ↔ Kirill', scriptSummary(), () => viewTranslit())),
       sec('Telegram\'ning o\'zida',
-        info('translate', 'Tarjima', 'Xabarni bosib turing → «Tarjima qilish»'),
+        info('translate', 'Tarjima', 'Butun chat, Premium\'siz ham: chat menyusi (⋮) → «Tarjima qilish». Bitta xabar: bosib turing → «Tarjima qilish»'),
         info('users', 'Akkauntlar va papkalar', 'Menyu → akkaunt qo\'shish (3 tagacha); Sozlamalar → Chat papkalari'),
         info('palette', 'Ko\'rinish', 'Rang: «Toza profilim». Shrift, fon, tungi rejim: Sozlamalar → Umumiy'))
     );
