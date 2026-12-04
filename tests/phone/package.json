@@ -1,0 +1,14 @@
+{
+  "name": "toza-phone-tests",
+  "private": true,
+  "description": "Toza: telefon (Android/iPhone) emulyatsiyasida avtomatik sinov — ovoz yozish, matnga aylantirish, qo'ng'iroq oynasi",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "serve": "node harness/serve.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "esbuild": "0.25.12"
+  }
+}

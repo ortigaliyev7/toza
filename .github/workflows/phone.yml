@@ -1,0 +1,50 @@
+# Telefonda tekshirish: har PR va asosiy branchga har o'zgarishda Toza kodini Android/iPhone emulyatsiyasida sinaydi
+# (ovoz yozish, yozish paytidagi matn, diktovka, kelgan ovozni matnga aylantirish, qo'ng'iroq oynasi) va skrinshot oladi.
+# Skrinshotlar: Actions → shu ish → Artifacts → «telefon-skrinshotlar». Tafsilot: tests/phone/README.md
+name: Telefonda tekshirish
+
+on:
+  pull_request:
+    paths: ["overlay/**", "patches/**", "tests/**", ".github/workflows/phone.yml"]
+  push:
+    branches: [claude/exciting-goodall-7bsv04]
+    paths: ["overlay/**", "patches/**", "tests/**", ".github/workflows/phone.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Mantiq sinovlari (brauzersiz)
+        run: node --experimental-strip-types --test tests/*.test.mjs
+      - name: O'rnatish
+        working-directory: tests/phone
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Telefon sinovlari (Android, Android «Kompyuter versiyasi», iPhone, kompyuter)
+        working-directory: tests/phone
+        run: npx playwright test
+        env:
+          CI: "1"
+      - name: Skrinshotlar va hisobot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telefon-skrinshotlar
+          path: |
+            tests/phone/screens/
+            tests/phone/playwright-report/
+          retention-days: 14

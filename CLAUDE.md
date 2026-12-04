@@ -2,6 +2,11 @@
 
 Foydalanuvchi o'zbek tilida yozadi; javoblar o'zbek tilida.
 
+## Telefonda tekshirish
+
+- `overlay/` yoki `patches/` o'zgarsa, PR ochishdan oldin `telefonda-tekshir` skill'ini bajaring (`.claude/skills/telefonda-tekshir/`): `cd tests/phone && npx playwright test`, keyin `tests/phone/screens/` dagi skrinshotlarni ko'ring.
+- Telefonga tegishli yangi imkoniyat yoki tuzatilgan xato uchun `tests/phone/specs/` ga sinov qo'shing.
+
 ## graphify: o'rnatish va qanday ishlaydi
 
 - `graphify-out/` (graph.json, GRAPH_REPORT.md) commit qilinmaydi: parallel PR'lar bir-biriga konflikt bermasligi uchun har sessiya boshida qayta quriladi.
