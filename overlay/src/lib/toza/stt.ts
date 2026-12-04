@@ -38,7 +38,7 @@ const saveCache = () => lsSet(LS_CACHE, JSON.stringify(getCache().toJSON()));
 // ------------------------------------------------------------------ qurilmadagi model (Web Worker)
 // Ishchi alohida oqimda: model yuklanishi va tanish interfeysni qotirmaydi.
 const WORKER_SRC = `
-let tf, asr, cur = '';
+let tf, asr, cur = '', dev = '';
 async function load(repo, onProgress) {
   tf ||= await import(${JSON.stringify(TF_URL)});
   tf.env.allowLocalModels = false;
@@ -46,8 +46,9 @@ async function load(repo, onProgress) {
   asr = null; cur = '';
   const gpu = !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
   const opts = (dev) => ({device: dev, dtype: dev === 'webgpu' ? {encoder_model: 'fp32', decoder_model_merged: 'q4'} : 'q8', progress_callback: onProgress});
-  try { asr = await tf.pipeline('automatic-speech-recognition', repo, opts(gpu ? 'webgpu' : 'wasm')); }
-  catch(e) { if(!gpu) throw e; asr = await tf.pipeline('automatic-speech-recognition', repo, opts('wasm')); }
+  dev = gpu ? 'webgpu' : 'wasm';
+  try { asr = await tf.pipeline('automatic-speech-recognition', repo, opts(dev)); }
+  catch(e) { if(!gpu) throw e; dev = 'wasm'; asr = await tf.pipeline('automatic-speech-recognition', repo, opts('wasm')); }
   cur = repo;
   return asr;
 }
@@ -61,15 +62,17 @@ self.onmessage = async ({data}) => {
   };
   try {
     const pipe = await load(data.repo, onProgress);
-    if(type === 'load') { self.postMessage({id, type: 'done'}); return; }
+    if(type === 'load') { self.postMessage({id, type: 'done', dev}); return; }
     const opts = data.stream ? {task: 'transcribe'} : {task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: false};
     if(data.language) opts.language = data.language;
     const out = await pipe(data.audio, opts);
-    self.postMessage({id, type: 'done', text: Array.isArray(out) ? out.map((o) => o.text).join(' ') : out.text});
+    self.postMessage({id, type: 'done', dev, text: Array.isArray(out) ? out.map((o) => o.text).join(' ') : out.text});
   } catch(e) { self.postMessage({id, type: 'error', error: String(e && e.message || e)}); }
 };`;
 
 let worker: Worker | undefined, seq = 0;
+/** Model qayerda ishlayapti: 'webgpu' yoki 'wasm' (yozish panelidagi kichik yozuv uchun). */
+export let sttDevice = '';
 const waiting = new Map<number, {resolve: (v: any) => void; reject: (e: any) => void; progress?: (l: number, t: number) => void}>();
 function getWorker() {
   if(worker) return worker;
@@ -79,6 +82,7 @@ function getWorker() {
     const w = waiting.get(data.id); if(!w) return;
     if(data.type === 'progress') { w.progress?.(data.loaded, data.total); return; }
     waiting.delete(data.id);
+    if(data.dev) sttDevice = data.dev;
     data.type === 'error' ? w.reject(new Error(data.error)) : w.resolve(data.text ?? '');
   };
   worker.onerror = (e) => { for(const w of waiting.values()) w.reject(new Error(e.message || 'model kutubxonasi yuklanmadi (cdn.jsdelivr.net ochilmadi)')); waiting.clear(); worker?.terminate(); worker = undefined; };
@@ -131,10 +135,10 @@ export async function transcribeBlob(blob: Blob): Promise<string> {
 }
 
 /** 16 kHz PCM bo'lagini shu qurilmada matnga aylantiradi (yozish paytidagi jonli matn uchun, ≤ 30 soniya). */
-export async function transcribePcm(pcm: Float32Array): Promise<string> {
+export async function transcribePcm(pcm: Float32Array): Promise<{text: string; raw: string}> {
   const p = sttPrefs();
-  const text = await ask({type: 'run', stream: true, repo: repoOf(p.model), language: whisperLang(p.lang), audio: pcm}, undefined, [pcm.buffer]);
-  return cleanText(text);
+  const raw = await ask({type: 'run', stream: true, repo: repoOf(p.model), language: whisperLang(p.lang), audio: pcm}, undefined, [pcm.buffer]);
+  return {text: cleanText(raw), raw: String(raw || '')};
 }
 
 // ------------------------------------------------------------------ xabardagi tugma

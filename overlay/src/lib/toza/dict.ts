@@ -12,7 +12,7 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {ensureStyle} from './style';
 import {icon} from './icons';
 import {animPrefs} from './anim';
-import {downloadModel, modelReady, setSttPrefs, sttPrefs, transcribePcm, STT_EVENT} from './stt';
+import {downloadModel, modelReady, setSttPrefs, sttPrefs, transcribePcm, sttDevice, STT_EVENT} from './stt';
 import {LANGS, MODELS, capitalize, joinSpeech, levelFrom, resample, rms, speechLang} from './stt-core';
 
 const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : undefined;
@@ -63,12 +63,16 @@ function listenBrowser(o: {track?: MediaStreamTrack; onText: OnText; onFinal?: (
 }
 
 // ------------------------------------------------------------------ nutqni tanish: shu qurilmadagi model (yozilayotgan ovozdan)
-function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onError: (e: string) => void): Live {
+/** Jonli matn holati (panel pastidagi kichik yozuv): nima bo'layotganini telefonda ko'rish uchun. */
+type DevStat = {sec: number; vol: number; runs: number; quiet: number; empty: number; ms: number; busy: boolean; raw: string; ctx: string};
+function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onError: (e: string) => void, onStat?: (s: DevStat) => void): Live {
   const ctx = source.context as AudioContext, rate = ctx.sampleRate;
   const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
   mute.gain.value = 0;
-  let chunks: Float32Array[] = [], len = 0, committed = '', current = '', busy: Promise<void> | null = null, stopped = false, fails = 0;
-  proc.onaudioprocess = (e) => { if(!stopped) { const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); len += d.length; } };
+  let chunks: Float32Array[] = [], len = 0, committed = '', current = '', busy: Promise<void> | null = null, stopped = false, fails = 0, total = 0;
+  const st: DevStat = {sec: 0, vol: 0, runs: 0, quiet: 0, empty: 0, ms: 0, busy: false, raw: '', ctx: ''};
+  const stat = () => { st.sec = total / rate; st.ctx = ctx.state === 'running' ? '' : ctx.state; onStat?.(st); };
+  proc.onaudioprocess = (e) => { if(!stopped) { const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); len += d.length; total += d.length; } };
   try { source.connect(proc); proc.connect(mute); mute.connect(ctx.destination); } catch(e: any) { onError(e?.message || 'audio'); }
   const take = () => {
     const n = chunks.length, all = new Float32Array(chunks.reduce((a, c) => a + c.length, 0));
@@ -78,11 +82,18 @@ function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onErro
   const run = async(final = false) => {
     if(len < rate * (final ? 0.4 : 1)) return;
     const {n, pcm} = take();
-    if(rms(pcm) < 0.004) return;                              // jimlik: model o'ylab topmasin
+    st.vol = rms(pcm);
+    if(st.vol < 0.004) { st.quiet++; stat(); return; }        // jimlik: model o'ylab topmasin
+    const t0 = performance.now();
+    st.busy = true; stat();
     try {
-      current = await transcribePcm(pcm);
+      const r = await transcribePcm(pcm);
+      current = r.text; st.raw = r.raw.trim().slice(0, 40);
+      if(!r.text) st.empty++;
       fails = 0;
-    } catch(e: any) { if(++fails === 2) onError(e?.message || 'model'); return; }
+    } catch(e: any) { st.busy = false; stat(); if(++fails === 2) onError(e?.message || 'model'); return; }
+    finally { st.runs++; st.ms = performance.now() - t0; }
+    st.busy = false; stat();
     // 24 soniyadan uzun bo'lsa: shu bo'lakni yakunlab, yangisini boshlaymiz (model bir martada 30 soniyani eshitadi)
     if(!final && len > rate * 24) {
       committed = (committed + ' ' + current).trim(); current = '';
@@ -90,7 +101,7 @@ function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onErro
     }
     if(!stopped || final) onText(committed, current);
   };
-  const tick = window.setInterval(() => { if(!busy && !stopped) busy = run().finally(() => { busy = null; }); }, 1500);
+  const tick = window.setInterval(() => { if(!busy && !stopped) stat(); if(!busy && !stopped) busy = run().finally(() => { busy = null; }); }, 1500);
   const detach = () => { clearInterval(tick); try { source.disconnect(proc); proc.disconnect(); mute.disconnect(); } catch{ /* uzilgan */ } };
   return {
     stop: () => { stopped = true; detach(); },
@@ -262,7 +273,13 @@ function startLive(source?: MediaStreamAudioSourceNode) {
       .then(() => {
         if(rec?.gen !== my) return;
         setNote('Gapiring…');
-        rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); });
+        const name = MODELS.find((x) => x.id === sttPrefs().model)!.name;
+        rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); }, (s) => {
+          if(rec?.gen !== my) return;
+          // masalan: «Tez · wasm · 9s · ovoz 0.031 · 3 marta (1 bo'sh) · 2.4s»
+          setTag(`${name} · ${sttDevice || '?'} · ${Math.round(s.sec)}s · ovoz ${s.vol.toFixed(3)} · ${s.runs} marta${s.empty ? ` (${s.empty} bo'sh)` : ''}${s.quiet ? ` · jim ${s.quiet}` : ''}${s.runs ? ` · ${(s.ms / 1000).toFixed(1)}s` : ''}${s.ctx ? ` · audio ${s.ctx}` : ''}${s.busy ? ' · ishlayapti…' : ''}${s.raw ? ` · «${s.raw}»` : ''}`);
+          if(s.busy && !s.runs && panel && !panel.card.classList.contains('tz-has')) setNote('Matnga aylantirilmoqda…');
+        });
       })
       .catch((e) => { if(rec?.gen === my) setNote('Model ishga tushmadi: ' + (e?.message || e), true); });
     return;
