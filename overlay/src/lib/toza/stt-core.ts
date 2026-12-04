@@ -16,7 +16,7 @@ export type SttPrefs = {
   /** Xabar yozish maydonidagi «Diktovka» tugmasi. */
   button: boolean;
 };
-export const STT_DEFAULTS: SttPrefs = {engine: 'auto', lang: 'auto', model: 'base', live: true, button: true};
+export const STT_DEFAULTS: SttPrefs = {engine: 'auto', lang: 'uz', model: 'base', live: true, button: true};
 
 export const LANGS: {id: SttLang; name: string; whisper: string | null; speech: string}[] = [
   {id: 'auto', name: 'Avtomatik aniqlash', whisper: null, speech: ''},
@@ -87,6 +87,7 @@ export function chooseEngine(o: {engine: SttEngine; premium: boolean; trial?: Tr
 
 /** Whisper chiqargan matnni tozalash: takrorlar, «[Musiqa]» kabi belgilar, ortiqcha bo'shliqlar. */
 export function cleanText(s: string): string {
+  if(isHallucination(String(s || ''))) return '';
   let t = String(s || '')
     .replace(/\[(?:[^\]]{0,40})\]|\((?:music|музыка|musiqa|applause|аплодисменты)\)/gi, ' ')
     .replace(/[ \t ]+/g, ' ')
@@ -138,3 +139,22 @@ export function levelFrom(samples: ArrayLike<number>, prev = 0): number {
   const target = Math.min(1, Math.pow(rms * 4, 0.7));
   return prev + (target - prev) * (target > prev ? 0.5 : 0.15);   // tez ko'tariladi, sekin tushadi
 }
+
+/** Oddiy chiziqli qayta namunalash (masalan 48 kHz → 16 kHz) — jonli matn uchun yetarli. */
+export function resample(input: Float32Array, from: number, to = 16000): Float32Array {
+  if(from === to) return input.slice();
+  const n = Math.max(1, Math.floor(input.length * to / from)), out = new Float32Array(n), k = from / to;
+  for(let i = 0; i < n; i++) {
+    const x = i * k, j = Math.floor(x), f = x - j;
+    out[i] = (input[j] ?? 0) * (1 - f) + (input[j + 1] ?? input[j] ?? 0) * f;
+  }
+  return out;
+}
+/** O'rtacha ovoz kuchi (RMS): jimlikda Whisper'ga yubormaslik uchun (u jimlikda «Субтитры…» kabi matn o'ylab topadi). */
+export function rms(pcm: Float32Array): number {
+  let s = 0; for(let i = 0; i < pcm.length; i++) s += pcm[i] * pcm[i];
+  return Math.sqrt(s / Math.max(1, pcm.length));
+}
+/** Whisper jimlikda yoki shovqinda o'ylab topadigan tayyor iboralar. */
+const HALLU = /^(?:продолжение следует|субтитры (?:сделал|создавал|подготовил)[^.]*|редактор субтитров[^.]*|спасибо за просмотр|thank you(?: for watching)?|thanks for watching|subtitles by[^.]*|you|ok|\.+|…)[.!…]*$/i;
+export const isHallucination = (t: string) => HALLU.test(t.trim());

@@ -62,7 +62,7 @@ self.onmessage = async ({data}) => {
   try {
     const pipe = await load(data.repo, onProgress);
     if(type === 'load') { self.postMessage({id, type: 'done'}); return; }
-    const opts = {task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: false};
+    const opts = data.stream ? {task: 'transcribe'} : {task: 'transcribe', chunk_length_s: 30, stride_length_s: 5, return_timestamps: false};
     if(data.language) opts.language = data.language;
     const out = await pipe(data.audio, opts);
     self.postMessage({id, type: 'done', text: Array.isArray(out) ? out.map((o) => o.text).join(' ') : out.text});
@@ -127,6 +127,13 @@ export async function transcribeBlob(blob: Blob): Promise<string> {
   const p = sttPrefs();
   const pcm = await decode(blob);
   const text = await ask({type: 'run', repo: repoOf(p.model), language: whisperLang(p.lang), audio: pcm}, undefined, [pcm.buffer]);
+  return cleanText(text);
+}
+
+/** 16 kHz PCM bo'lagini shu qurilmada matnga aylantiradi (yozish paytidagi jonli matn uchun, ≤ 30 soniya). */
+export async function transcribePcm(pcm: Float32Array): Promise<string> {
+  const p = sttPrefs();
+  const text = await ask({type: 'run', stream: true, repo: repoOf(p.model), language: whisperLang(p.lang), audio: pcm}, undefined, [pcm.buffer]);
   return cleanText(text);
 }
 
