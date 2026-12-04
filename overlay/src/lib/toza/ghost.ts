@@ -7,7 +7,7 @@ import {mediaNode} from './media-view';
 export const GHOST_ATTR = 'data-toza-ghost';
 
 export type GhostDeps = {
-  records: () => Promise<ArchivedMessage[]>;
+  records: (peerId: string) => Promise<ArchivedMessage[]>;              // shu chatning matn yozuvlari
   voiceOf: (peerId: string, mid: number) => Promise<{mime: string; dur: number; b64: string} | undefined>;
   mediaOf: (peerId: string, mid: number) => Promise<{kind: MediaKind; mime: string; dur: number; b64: string[]; name?: string} | undefined>;
   enabled: (peerId: string) => boolean;
@@ -60,14 +60,13 @@ export async function injectGhosts(deps: GhostDeps, root: ParentNode = document)
   let placed = 0;
   try {
     const containers = Array.from(root.querySelectorAll('.bubbles-inner'));
-    if(!containers.length) return 0;
-    const all = await deps.records();
     for(const c of containers) {
       const peer = containerPeer(c);
       if(!peer || Number(peer) <= 0 || !deps.enabled(peer)) continue;
+      const all = await deps.records(peer);
       const have = new Set(Array.from(c.querySelectorAll(`[${GHOST_ATTR}]`)).map((x) => x.getAttribute(GHOST_ATTR)));
       const live = new Set(bubbleList(c).map((b) => b.dataset.mid));
-      const dead = all.filter((m) => m.peerId === peer && m.deleted && !m.out && !m.k.startsWith('v:') && !m.k.startsWith('m:') && !live.has(String(m.mid)) && !have.has(`${m.peerId}:${m.mid}`)).sort((a, b) => a.mid - b.mid);
+      const dead = all.filter((m) => m.peerId === peer && m.deleted && !m.out && !live.has(String(m.mid)) && !have.has(`${m.peerId}:${m.mid}`)).sort((a, b) => a.mid - b.mid);
       for(const rec of dead) {
         const el = await buildGhost(rec, deps);
         if(placeGhost(c, el, rec.mid)) placed++;
@@ -93,12 +92,11 @@ export async function injectEdits(deps: GhostDeps, root: ParentNode = document):
   let n = 0;
   try {
     const containers = Array.from(root.querySelectorAll('.bubbles-inner'));
-    if(!containers.length) return 0;
-    const all = await deps.records();
     for(const c of containers) {
       const peer = containerPeer(c);
       if(!peer || !deps.enabled(peer)) continue;
-      const edited = new Map(all.filter((m) => m.peerId === peer && m.edits?.length && !m.k.startsWith('v:') && !m.k.startsWith('m:')).map((m) => [String(m.mid), m]));
+      const all = await deps.records(peer);
+      const edited = new Map(all.filter((m) => m.peerId === peer && m.edits?.length).map((m) => [String(m.mid), m]));
       if(!edited.size) continue;
       for(const b of bubbleList(c)) {
         const rec = edited.get(b.dataset.mid!);

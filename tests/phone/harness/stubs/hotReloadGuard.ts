@@ -2,3 +2,4 @@
 export const hotReloadGuard = {
   get appImManager() { return (window as any).__tz?.appImManager; }
 };
+export const hotReloadGuardReady = async(): Promise<void> => undefined;

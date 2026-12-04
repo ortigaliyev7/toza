@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toza — tezlik sinovi</title>
+<style>
+  :root{--primary-text-color:#fff}
+  html,body{margin:0;height:100%;background:#181818;color:#fff;font-family:system-ui,sans-serif}
+  #folders-container{height:100%;overflow:auto}
+  .chatlist-chat{display:flex;align-items:center;gap:12px;height:72px;padding:0 12px;border-bottom:1px solid #2f2f2f;cursor:pointer;user-select:none}
+  .chatlist-chat::before{content:'';width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#0d9488,#22d3ee)}
+</style>
+</head>
+<body>
+<div id="folders-container"></div>
+<script>
+  const box = document.getElementById('folders-container');
+  for(let i = 1; i <= 30; i++) { const li = document.createElement('a'); li.className = 'chatlist-chat'; li.dataset.peerId = String(i); li.textContent = 'Chat ' + i; box.append(li); }
+</script>
+<script type="module" src="out/speed.js"></script>
+</body>
+</html>

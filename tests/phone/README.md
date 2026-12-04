@@ -15,6 +15,7 @@ sensorli ekran, mobil UA, telefon o'lchami, soxta mikrofon (Chrome o'zi ovoz ber
   yozish paytidagi matn paneli ekranga sig'adimi, yozish maydonining ustidami, tugmalar barmoqqa yetarlimi; to'lqin animatsiyasi ovozga javob beradimi;
   telefonda brauzer tanishi ishga tushmaydimi (mikrofonni band qiladi); «Yuborish» ovoz o'rniga matn yuboradimi; til menyusi; diktovka tugmasi;
   kelgan ovozli xabarni matnga aylantirish; kompyuterda brauzer tanishi xato bersa modelga o'tish.
+- **Tezlik** (`specs/speed.spec.ts`): chat ochilganda arxivni o'qish (oldingi va yangi usul, haqiqiy IndexedDB'da, 5000 xabar ± 30 ta rasm), eski arxivning yangi versiyaga o'tishi, chatlarni oldindan yuklash (soxta 300 ms server bilan). Raqamlar: `screens/<qurilma>/tezlik.json`.
 - **Qo'ng'iroq oynasi** (`specs/calls.spec.ts`): aloqa belgisi, «Toza rejimi» tugmasi, aloqa yomonlashganda belgi.
 - Har sinovda sahifada JS xatosi bo'lmasligi.
 
