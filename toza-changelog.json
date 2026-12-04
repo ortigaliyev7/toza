@@ -2,6 +2,9 @@
   {
     "date": "2026-12-04",
     "items": [
+      "🎙 Ovozli xabarni matnga aylantirish: ovozli xabar yonidagi «→A» tugmasi endi Premium'siz ham ishlaydi — avval Telegram'ning bepul urinishlari, tugasa shu qurilmadagi model (100% maxfiy, internetsiz). Toza sozlamalari → Qulayliklar → Matnga aylantirish.",
+      "🗣 Diktovka: ovozli xabar yozayotganda gapingiz tepada matn bo'lib chiqadi — «Matn qilib yuborish» bosing. Yozish maydonidagi 🎙 tugmasi bilan gapiring, matn o'zi yoziladi (o'zbek tili ham bor).",
+      "✨ Ovoz yozayotganda mikrofon atrofida ovozingizga qarab to'lqinlanadigan doiralar.",
       "✨ Qo'ng'iroqda «Toza rejimi» tugmasi: suhbatdosh videosi tiniqroq ko'rinadi (keskinlik, kontrast, rang), sizning videongiz esa yuqori sifatda ketadi: aloqa zaiflashsa tasvir xiralashmaydi, faqat kadr tezligi kamayadi."
     ]
   },
