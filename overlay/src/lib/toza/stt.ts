@@ -81,7 +81,7 @@ function getWorker() {
     waiting.delete(data.id);
     data.type === 'error' ? w.reject(new Error(data.error)) : w.resolve(data.text ?? '');
   };
-  worker.onerror = (e) => { for(const w of waiting.values()) w.reject(new Error(e.message || 'worker')); waiting.clear(); worker?.terminate(); worker = undefined; };
+  worker.onerror = (e) => { for(const w of waiting.values()) w.reject(new Error(e.message || 'model kutubxonasi yuklanmadi (cdn.jsdelivr.net ochilmadi)')); waiting.clear(); worker?.terminate(); worker = undefined; };
   return worker;
 }
 function ask(msg: any, progress?: (l: number, t: number) => void, transfer: Transferable[] = []): Promise<string> {
