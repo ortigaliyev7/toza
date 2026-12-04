@@ -64,16 +64,43 @@ function listenBrowser(o: {track?: MediaStreamTrack; onText: OnText; onFinal?: (
 
 // ------------------------------------------------------------------ nutqni tanish: shu qurilmadagi model (yozilayotgan ovozdan)
 /** Jonli matn holati (panel pastidagi kichik yozuv): nima bo'layotganini telefonda ko'rish uchun. */
-type DevStat = {sec: number; vol: number; runs: number; quiet: number; empty: number; ms: number; busy: boolean; raw: string; ctx: string};
+type DevStat = {sec: number; wall: number; vol: number; runs: number; quiet: number; empty: number; ms: number; busy: boolean; raw: string; ctx: string; via: string};
+// Ovozni AudioWorklet orqali olamiz: u ovoz oqimida ishlaydi va asosiy oqim band bo'lganda bo'laklarni tashlab ketmaydi
+// (ScriptProcessor telefonda bo'laklarni yo'qotardi: 29 soniyadan 17 soniyasi yetib kelgan). Bo'lmasa — ScriptProcessor.
+const WORKLET_SRC = `registerProcessor('toza-tap', class extends AudioWorkletProcessor {
+  process(inputs) { const c = inputs[0] && inputs[0][0]; if(c && c.length) this.port.postMessage(c.slice(0)); return true; }
+});`;
+const workletReady = new WeakMap<BaseAudioContext, Promise<void>>();
 function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onError: (e: string) => void, onStat?: (s: DevStat) => void): Live {
-  const ctx = source.context as AudioContext, rate = ctx.sampleRate;
-  const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+  const ctx = source.context as AudioContext, rate = ctx.sampleRate, t0wall = performance.now();
+  const mute = ctx.createGain();
   mute.gain.value = 0;
   let chunks: Float32Array[] = [], len = 0, committed = '', current = '', busy: Promise<void> | null = null, stopped = false, fails = 0, total = 0;
-  const st: DevStat = {sec: 0, vol: 0, runs: 0, quiet: 0, empty: 0, ms: 0, busy: false, raw: '', ctx: ''};
-  const stat = () => { st.sec = total / rate; st.ctx = ctx.state === 'running' ? '' : ctx.state; onStat?.(st); };
-  proc.onaudioprocess = (e) => { if(!stopped) { const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); len += d.length; total += d.length; } };
-  try { source.connect(proc); proc.connect(mute); mute.connect(ctx.destination); } catch(e: any) { onError(e?.message || 'audio'); }
+  const st: DevStat = {sec: 0, wall: 0, vol: 0, runs: 0, quiet: 0, empty: 0, ms: 0, busy: false, raw: '', ctx: '', via: ''};
+  const stat = () => { st.sec = total / rate; st.wall = (performance.now() - t0wall) / 1000; st.ctx = ctx.state === 'running' ? '' : ctx.state; onStat?.(st); };
+  const push = (d: Float32Array) => { if(!stopped) { chunks.push(d); len += d.length; total += d.length; } };
+  let node: AudioNode | undefined;
+  const useProcessor = () => {
+    if(stopped || node) return;
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    proc.onaudioprocess = (e) => push(new Float32Array(e.inputBuffer.getChannelData(0)));
+    node = proc; st.via = 'sp';
+    try { source.connect(proc); proc.connect(mute); mute.connect(ctx.destination); } catch(e: any) { onError(e?.message || 'audio'); }
+  };
+  if(ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+    let ready = workletReady.get(ctx);
+    if(!ready) {
+      ready = ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET_SRC], {type: 'text/javascript'})));
+      workletReady.set(ctx, ready);
+    }
+    ready.then(() => {
+      if(stopped || node) return;
+      const w = new AudioWorkletNode(ctx, 'toza-tap', {numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit'});
+      w.port.onmessage = (e) => push(e.data as Float32Array);
+      node = w; st.via = 'aw';
+      source.connect(w); w.connect(mute); mute.connect(ctx.destination);
+    }).catch(() => { workletReady.delete(ctx); useProcessor(); });
+  } else useProcessor();
   const take = () => {
     const n = chunks.length, all = new Float32Array(chunks.reduce((a, c) => a + c.length, 0));
     let off = 0; for(const c of chunks) { all.set(c, off); off += c.length; }
@@ -102,7 +129,7 @@ function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onErro
     if(!stopped || final) onText(committed, current);
   };
   const tick = window.setInterval(() => { if(!busy && !stopped) stat(); if(!busy && !stopped) busy = run().finally(() => { busy = null; }); }, 1500);
-  const detach = () => { clearInterval(tick); try { source.disconnect(proc); proc.disconnect(); mute.disconnect(); } catch{ /* uzilgan */ } };
+  const detach = () => { clearInterval(tick); try { if(node) { source.disconnect(node); node.disconnect(); } mute.disconnect(); } catch{ /* uzilgan */ } };
   return {
     stop: () => { stopped = true; detach(); },
     finish: async() => {
@@ -276,8 +303,8 @@ function startLive(source?: MediaStreamAudioSourceNode) {
         const name = MODELS.find((x) => x.id === sttPrefs().model)!.name;
         rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); }, (s) => {
           if(rec?.gen !== my) return;
-          // masalan: «Tez · wasm · 9s · ovoz 0.031 · 3 marta (1 bo'sh) · 2.4s»
-          setTag(`${name} · ${sttDevice || '?'} · ${Math.round(s.sec)}s · ovoz ${s.vol.toFixed(3)} · ${s.runs} marta${s.empty ? ` (${s.empty} bo'sh)` : ''}${s.quiet ? ` · jim ${s.quiet}` : ''}${s.runs ? ` · ${(s.ms / 1000).toFixed(1)}s` : ''}${s.ctx ? ` · audio ${s.ctx}` : ''}${s.busy ? ' · ishlayapti…' : ''}${s.raw ? ` · «${s.raw}»` : ''}`);
+          // masalan: «Tez · wasm · 9/10s aw · ovoz 0.031 · 3 marta (1 bo'sh) · 2.4s»
+          setTag(`${name} · ${sttDevice || '?'} · ${Math.round(s.sec)}/${Math.round(s.wall)}s ${s.via} · ovoz ${s.vol.toFixed(3)} · ${s.runs} marta${s.empty ? ` (${s.empty} bo'sh)` : ''}${s.quiet ? ` · jim ${s.quiet}` : ''}${s.runs ? ` · ${(s.ms / 1000).toFixed(1)}s` : ''}${s.ctx ? ` · audio ${s.ctx}` : ''}${s.busy ? ' · ishlayapti…' : ''}${s.raw ? ` · «${s.raw}»` : ''}`);
           if(s.busy && !s.runs && panel && !panel.card.classList.contains('tz-has')) setNote('Matnga aylantirilmoqda…');
         });
       })
