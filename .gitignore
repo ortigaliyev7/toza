@@ -5,3 +5,10 @@ dist/
 
 # graphify (umumiy miya): har sessiyada qayta quriladi, commit qilinmaydi
 graphify-out/
+
+# telefon sinovlari (tests/phone): yig'ma, natijalar, skrinshotlar
+tests/phone/node_modules/
+tests/phone/harness/out/
+tests/phone/screens/
+tests/phone/test-results/
+tests/phone/playwright-report/

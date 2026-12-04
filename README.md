@@ -16,6 +16,9 @@ Chap menyu → **Toza zaxira**. Yoqilgach brauzer xabarlarni (matn) mahalliy arx
 - Bo'shliqni to'ldirish: Toza ochilganda, yopiq paytda kelgan xabarlar shaxsiy chatlar tarixidan olinib arxivga yoziladi (`hooks.ts → backfill`, 40 tagacha chat). Yopiq paytda kelib, o'sha zahoti o'chirilgan xabarni qaytarib bo'lmaydi.
 - Sinov: `node --experimental-strip-types --test tests/core.test.mjs`.
 
+## Telefonda tekshirish
+Toza kodi Android/iPhone emulyatsiyasida avtomatik sinaladi (ovoz yozish, matnga aylantirish, diktovka, qo'ng'iroq oynasi) va skrinshot olinadi: `cd tests/phone && npm ci && npx playwright test`. GitHub'da har PR'da o'zi ishlaydi (`.github/workflows/phone.yml`). Tafsilot: `tests/phone/README.md`.
+
 ## Google Play ilovasi
 `android/` — Trusted Web Activity (paket `uz.toza.app`), obuna Google Play Billing orqali (`overlay/src/lib/toza/play.ts`). Qoidalar rejimi (`isStrict`): Telegram API shartlari 1.4 bo'yicha ko'rinmas rejim va bir martalik media o'chiq (faqat Play ilovasida; saytda `STRICT_WEB = false`). Hujjatlar va egasi bajaradigan qadamlar: `docs/play/` (`QADAMLAR.md`). Railway: `ANDROID_SHA256` (assetlinks). Sahifalar: `/privacy.html`, `/terms.html`, `/delete.html` (`site/`).
 
