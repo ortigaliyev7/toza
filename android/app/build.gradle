@@ -23,6 +23,11 @@ android {
         manifestPlaceholders = [hostName: host]
     }
 
+    // FileProvider manzili paket nomidan olinadi: sinov ilovasi (uz.toza.app.sinov) Play'dagi Toza bilan to'qnashmaydi
+    applicationVariants.all { v ->
+        v.resValue 'string', 'providerAuthority', "${v.applicationId}.fileprovider"
+    }
+
     signingConfigs {
         release {
             // Yuklash kaliti (upload key). GitHub → Settings → Secrets: TOZA_KEYSTORE_BASE64, TOZA_KEYSTORE_PASSWORD, TOZA_KEY_ALIAS, TOZA_KEY_PASSWORD
