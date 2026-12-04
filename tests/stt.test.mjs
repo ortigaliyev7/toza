@@ -73,3 +73,16 @@ test('ovoz balandligi', () => {
   assert.ok(l1 > 0.3 && l1 <= 1);
   assert.ok(levelFrom(silent, l1) < l1);
 });
+
+test('qayta namunalash, jimlik va o\'ylab topilgan matn', async() => {
+  const {resample, rms, isHallucination, cleanText: clean} = await import('../overlay/src/lib/toza/stt-core.ts');
+  const a = Float32Array.from({length: 480}, (_, i) => i / 480);
+  const b = resample(a, 48000, 16000);
+  assert.equal(b.length, 160);
+  assert.ok(Math.abs(b[80] - 0.5) < 0.01);
+  assert.equal(rms(new Float32Array(100)), 0);
+  assert.ok(isHallucination('Продолжение следует...'));
+  assert.ok(isHallucination(' Thank you for watching!'));
+  assert.equal(clean('Субтитры сделал DimaTorzok'), '');
+  assert.equal(clean('Salom, yaxshimisiz?'), 'Salom, yaxshimisiz?');
+});

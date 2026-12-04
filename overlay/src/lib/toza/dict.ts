@@ -1,27 +1,32 @@
-// Diktovka va ovoz yozish animatsiyasi.
-//  - Ovozli xabar yozayotganda gapingiz shu zahoti matnga aylanib, tepada ko'rinadi: «Matn qilib yuborish» bosilsa
-//    ovoz o'rniga matn ketadi, «Tahrirlash» — matn yozish maydoniga tushadi. Qo'yib yuborsangiz — oddiy ovozli xabar.
+// Diktovka va ovoz yozish animatsiyasi (telefondagi Telegram 13.3 kabi).
+//  - Ovozli xabar yozayotganda gapingiz shu zahoti matnga aylanib, tepada yorqin kartada chiqadi. Kartaning tepasida:
+//    ⚙ (sozlamalar), 🌐 til (bosib almashtiriladi), 💬 «Yuborish» — ovoz o'rniga matn ketadi. Kartani bossangiz — matn
+//    yozish maydoniga tushadi (tahrirlash). Odatdagidek qo'yib yuborsangiz — ovozli xabar ketadi.
+//  - Matnni kim chiqaradi:
+//      kompyuterda — brauzerning nutqni tanish xizmati (Web Speech, mikrofon oqimining o'zi beriladi);
+//      telefonda — shu qurilmadagi model (Whisper): telefon mikrofonni yozish bilan birga ikkinchi marta bermaydi,
+//      shuning uchun yozilayotgan ovozning o'zi har 1,5 soniyada modelga beriladi. Model bir marta yuklab olinadi.
 //  - Yozish maydonidagi 🎙 «Diktovka» tugmasi: gapiring — matn o'zi yoziladi (ovozli xabar yozilmaydi).
-//  - Yozish paytida mikrofon tugmasi atrofida ovoz balandligiga qarab to'lqinlanadigan doiralar (telefondagi Telegram kabi).
-// Nutqni tanishni brauzer bajaradi (Chrome/Edge/Safari: Web Speech API), o'zbek tili ham bor.
+//  - Yozish paytida mikrofon tugmasi atrofida ovoz balandligiga qarab to'lqinlanadigan doiralar.
 import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {ensureStyle} from './style';
 import {icon} from './icons';
 import {animPrefs} from './anim';
-import {sttPrefs, STT_EVENT} from './stt';
-import {capitalize, joinSpeech, levelFrom, speechLang} from './stt-core';
+import {downloadModel, modelReady, setSttPrefs, sttPrefs, transcribePcm, STT_EVENT} from './stt';
+import {LANGS, MODELS, capitalize, joinSpeech, levelFrom, resample, rms, speechLang} from './stt-core';
 
 const SR: any = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : undefined;
 export const dictSupported = () => !!SR;
-const LS_CONFLICT = 'toza_dict_conflict';
-const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+const IS_MOBILE = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch{ return false; } };
 const chatInput = (): any => (hotReloadGuard as any).appImManager?.chat?.input;
 const h = (tag: string, cls = '', text = '') => { const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; };
+const langName = () => { const l = sttPrefs().lang; return l === 'auto' ? 'Avto' : LANGS.find((x) => x.id === l)!.name.replace(/cha$/, ''); };
 
-// ------------------------------------------------------------------ nutqni tanish
-type Session = {stop(): void; text(): string};
-function listen(o: {track?: MediaStreamTrack; onText: (text: string, interim: string) => void; onFinal?: (chunk: string) => void; onEnd: (err?: string) => void}): Session | undefined {
+// ------------------------------------------------------------------ nutqni tanish: brauzer (Web Speech)
+type Live = {stop(): void; finish(): Promise<string>};
+type OnText = (done: string, fresh: string) => void;
+function listenBrowser(o: {track?: MediaStreamTrack; onText: OnText; onFinal?: (chunk: string) => void; onEnd: (err?: string) => void}): Live | undefined {
   if(!SR) return;
   const rec = new SR();
   rec.lang = speechLang(sttPrefs().lang, navigator.language);
@@ -47,18 +52,62 @@ function listen(o: {track?: MediaStreamTrack; onText: (text: string, interim: st
     o.onEnd(err && err !== 'aborted' && err !== 'no-speech' ? err : undefined);
   };
   try { o.track ? rec.start(o.track) : rec.start(); } catch(e: any) { o.onEnd(e?.message || 'start'); return; }
+  const text = () => joinSpeech([...finals, lastInterim], '').text;
   return {
     stop: () => { stopped = true; try { rec.stop(); } catch{ /* allaqachon */ } },
-    text: () => joinSpeech([...finals, lastInterim], '').text
+    finish: async() => { stopped = true; try { rec.stop(); } catch{ /* allaqachon */ } return text(); }
   };
 }
-const errText = (e: string) => e === 'not-allowed' || e === 'service-not-allowed' ? 'Mikrofon yoki nutqni tanishga ruxsat berilmagan.' :
-  e === 'network' ? 'Internet yo\'q: nutqni tanish uchun internet kerak.' :
-  e === 'language-not-supported' ? 'Bu brauzer tanlangan tilni tanimaydi. Toza sozlamalari → Matnga aylantirish → tilni o\'zgartiring.' :
-  e === 'audio-capture' ? 'Mikrofon band.' : 'Nutqni tanib bo\'lmadi.';
 
-// ------------------------------------------------------------------ yozish paytidagi panel
-let panel: HTMLElement | null = null, panelText: HTMLElement, panelInterim: HTMLElement, panelBtns: HTMLElement;
+// ------------------------------------------------------------------ nutqni tanish: shu qurilmadagi model (yozilayotgan ovozdan)
+function listenDevice(source: MediaStreamAudioSourceNode, onText: OnText, onError: (e: string) => void): Live {
+  const ctx = source.context as AudioContext, rate = ctx.sampleRate;
+  const proc = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain();
+  mute.gain.value = 0;
+  let chunks: Float32Array[] = [], len = 0, committed = '', current = '', busy: Promise<void> | null = null, stopped = false, fails = 0;
+  proc.onaudioprocess = (e) => { if(!stopped) { const d = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(d)); len += d.length; } };
+  try { source.connect(proc); proc.connect(mute); mute.connect(ctx.destination); } catch(e: any) { onError(e?.message || 'audio'); }
+  const take = () => {
+    const n = chunks.length, all = new Float32Array(chunks.reduce((a, c) => a + c.length, 0));
+    let off = 0; for(const c of chunks) { all.set(c, off); off += c.length; }
+    return {n, pcm: resample(all, rate, 16000)};
+  };
+  const run = async(final = false) => {
+    if(len < rate * (final ? 0.4 : 1)) return;
+    const {n, pcm} = take();
+    if(rms(pcm) < 0.004) return;                              // jimlik: model o'ylab topmasin
+    try {
+      current = await transcribePcm(pcm);
+      fails = 0;
+    } catch(e: any) { if(++fails === 2) onError(e?.message || 'model'); return; }
+    // 24 soniyadan uzun bo'lsa: shu bo'lakni yakunlab, yangisini boshlaymiz (model bir martada 30 soniyani eshitadi)
+    if(!final && len > rate * 24) {
+      committed = (committed + ' ' + current).trim(); current = '';
+      chunks = chunks.slice(n); len = chunks.reduce((a, c) => a + c.length, 0);
+    }
+    if(!stopped || final) onText(committed, current);
+  };
+  const tick = window.setInterval(() => { if(!busy && !stopped) busy = run().finally(() => { busy = null; }); }, 1500);
+  const detach = () => { clearInterval(tick); try { source.disconnect(proc); proc.disconnect(); mute.disconnect(); } catch{ /* uzilgan */ } };
+  return {
+    stop: () => { stopped = true; detach(); },
+    finish: async() => {
+      stopped = true; detach();
+      if(busy) await busy;
+      await run(true);
+      return (committed + ' ' + current).trim();
+    }
+  };
+}
+
+const errText = (e: string) => e === 'not-allowed' || e === 'service-not-allowed' ? 'Mikrofon yoki nutqni tanishga ruxsat berilmagan.' :
+  e === 'network' ? 'Internet yo\'q: brauzerning nutqni tanish xizmatiga ulanib bo\'lmadi.' :
+  e === 'language-not-supported' ? 'Bu brauzer tanlangan tilni tanimaydi. 🌐 tugmasidan boshqa til tanlang.' :
+  e === 'audio-capture' ? 'Mikrofon band.' : 'Matnga aylantirib bo\'lmadi: ' + e;
+
+// ------------------------------------------------------------------ panel (Telegram kabi: tugmalar qatori + yorqin karta)
+type Panel = {root: HTMLElement; card: HTMLElement; done: HTMLElement; fresh: HTMLElement; chips: HTMLElement; note: HTMLElement; lang: HTMLElement};
+let panel: Panel | null = null;
 function placeAbove(el: HTMLElement) {
   const ci = document.querySelector<HTMLElement>('.chat.active .chat-input-container, .chat.active .chat-input') || document.querySelector<HTMLElement>('.chat-input');
   const r = ci?.getBoundingClientRect();
@@ -67,49 +116,76 @@ function placeAbove(el: HTMLElement) {
   el.style.width = `${Math.min(r.width - 16, 640)}px`;
   el.style.bottom = `${Math.max(8, window.innerHeight - r.top + 8)}px`;
 }
-function openPanel(kind: 'rec' | 'dict', onSend?: () => void, onEdit?: () => void, onDone?: () => void) {
+const guard = (x: HTMLElement, fn: () => void) => {
+  // bosish yozishni to'xtatib qo'ymasin (tweb tashqariga bosilganda yozishni bekor qilishi mumkin)
+  x.addEventListener('pointerdown', (e) => { e.stopPropagation(); }, true);
+  x.addEventListener('touchstart', (e) => { e.stopPropagation(); }, {capture: true, passive: true});
+  x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
+};
+function chip(ic: string, text: string, fn: () => void, cls = '') {
+  const b = h('button', 'tz-dchip ' + cls) as HTMLButtonElement;
+  b.type = 'button';
+  b.append(icon(ic, 18));
+  if(text) b.append(h('span', '', text));
+  guard(b, fn);
+  return b;
+}
+function openPanel(o: {kind: 'rec' | 'dict'; onSend?: () => void; onEdit?: () => void; onDone?: () => void; onLang: () => void}) {
   ensureStyle();
   closePanel();
-  panel = h('div', 'tz-dict tz-dict-' + kind);
-  panel.setAttribute('role', 'status');
-  panel.setAttribute('aria-live', 'polite');
-  const head = h('div', 'tz-dict-head');
-  const wave = h('span', 'tz-dict-wave'); for(let i = 0; i < 4; i++) wave.append(h('i'));
-  head.append(wave, h('span', '', kind === 'rec' ? 'Matnga aylantirilmoqda' : 'Gapiring, matn o\'zi yoziladi'));
-  const body = h('div', 'tz-dict-body');
-  panelText = h('span'); panelInterim = h('span', 'tz-dict-interim', '…');
-  body.append(panelText, panelInterim);
-  panelBtns = h('div', 'tz-dict-btns');
-  const b = (t: string, fn: () => void, main = false) => {
-    const x = h('button', main ? 'tz-dict-main' : '', t) as HTMLButtonElement;
-    x.type = 'button';
-    // bosish yozishni to'xtatib qo'ymasin (tweb tashqariga bosilganda yozishni bekor qiladi)
-    x.addEventListener('pointerdown', (e) => { e.stopPropagation(); }, true);
-    x.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
-    return x;
-  };
-  if(onEdit) panelBtns.append(b('Tahrirlash', onEdit));
-  if(onSend) panelBtns.append(b('Matn qilib yuborish', onSend, true));
-  if(onDone) panelBtns.append(b('Tayyor', onDone, true));
-  panelBtns.hidden = kind === 'rec';
-  panel.append(head, body, panelBtns);
-  document.body.append(panel);
-  placeAbove(panel);
+  const root = h('div', 'tz-dict tz-dict-' + o.kind);
+  const chips = h('div', 'tz-dchips');
+  chips.append(chip('gear', '', () => { import('./stt-ui').then((m) => m.openSttSettings()); }, 'tz-dchip-ic'));
+  const lang = chip('translate', langName() + ' ⌃', () => toggleLangMenu(lang, o.onLang));
+  chips.append(lang);
+  if(o.onSend) chips.append(chip('chat', 'Yuborish', o.onSend, 'tz-dchip-main'));
+  if(o.onDone) chips.append(chip('check', 'Tayyor', o.onDone, 'tz-dchip-main'));
+  const card = h('div', 'tz-dcard');
+  card.setAttribute('role', 'status');
+  card.setAttribute('aria-live', 'polite');
+  const done = h('span', 'tz-dcard-done'), fresh = h('span', 'tz-dcard-fresh'), caret = h('i', 'tz-dcard-caret'), note = h('div', 'tz-dcard-note');
+  card.append(done, fresh, caret, note);
+  if(o.onEdit) { card.title = 'Bosing: matnni tahrirlash'; guard(card, o.onEdit); }
+  root.append(chips, card);
+  document.body.append(root);
+  panel = {root, card, done, fresh, chips, note, lang};
+  setNote(o.kind === 'rec' ? 'Gapiring…' : 'Gapiring, matn o\'zi yoziladi…');
+  placeAbove(root);
 }
-function paintPanel(text: string, interim: string) {
+function paintPanel(done: string, fresh: string) {
   if(!panel) return;
-  panelText.textContent = text ? capitalize(text) + ' ' : '';
-  panelInterim.textContent = interim || (text ? '' : '…');
-  if(text || interim) panelBtns.hidden = false;
-  placeAbove(panel);
+  const d = capitalize(done), f = done ? fresh : capitalize(fresh);
+  panel.done.textContent = d ? d + (f ? ' ' : '') : '';
+  panel.fresh.textContent = f;
+  if(d || f) panel.note.textContent = '';
+  panel.card.classList.toggle('tz-has', !!(d || f));
+  placeAbove(panel.root);
 }
-function panelNote(t: string) {
+function setNote(t: string, err = false, action?: [string, () => void]) {
   if(!panel) return;
-  panel.classList.add('tz-dict-err');
-  panelInterim.textContent = t;
-  panelBtns.hidden = true;
+  panel.note.replaceChildren(t);
+  panel.card.classList.toggle('tz-err', err);
+  if(action) { const b = h('button', 'tz-dcard-act', action[0]) as HTMLButtonElement; b.type = 'button'; guard(b, action[1]); panel.note.append(b); }
+  placeAbove(panel.root);
 }
-function closePanel() { panel?.remove(); panel = null; }
+function closePanel() { langMenu?.remove(); langMenu = null; panel?.root.remove(); panel = null; }
+
+let langMenu: HTMLElement | null = null;
+function toggleLangMenu(anchor: HTMLElement, onPick: () => void) {
+  if(langMenu) { langMenu.remove(); langMenu = null; return; }
+  const m = h('div', 'tz-dlang');
+  for(const l of LANGS) {
+    const b = h('button', 'tz-dlang-i' + (sttPrefs().lang === l.id ? ' on' : ''), l.name) as HTMLButtonElement;
+    b.type = 'button';
+    guard(b, () => { setSttPrefs({lang: l.id}); if(panel) panel.lang.querySelector('span')!.textContent = langName() + ' ⌃'; m.remove(); langMenu = null; onPick(); });
+    m.append(b);
+  }
+  const r = anchor.getBoundingClientRect();
+  m.style.left = `${r.left}px`;
+  m.style.bottom = `${window.innerHeight - r.top + 6}px`;
+  document.body.append(m);
+  langMenu = m;
+}
 
 // ------------------------------------------------------------------ to'lqin animatsiyasi
 let blob: HTMLElement | null = null, raf = 0;
@@ -139,6 +215,7 @@ function startBlob(source?: MediaStreamAudioSourceNode) {
     el.style.setProperty('--tz-sz', `${r.width}px`);
     if(analyser && data) { analyser.getByteTimeDomainData(data as any); lv = levelFrom(data, lv); } else lv = 0.25 + Math.sin((t += 0.05)) * 0.1;
     el.style.setProperty('--tz-lv', lv.toFixed(3));
+    panel?.card.style.setProperty('--tz-lv', lv.toFixed(3));
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -149,45 +226,68 @@ function stopBlob() {
 }
 
 // ------------------------------------------------------------------ ovozli xabar yozilayotganda (patches/0007)
-let recSession: Session | undefined, silentTimer = 0;
+let rec: {live?: Live; source?: MediaStreamAudioSourceNode; gen: number} | null = null, gen = 0;
+/** Qaysi yo'l: kompyuterda brauzer, telefonda (yoki brauzerda tanish yo'q bo'lsa) shu qurilmadagi model. */
+const useDevice = () => IS_MOBILE || !SR;
+
+function startLive(source?: MediaStreamAudioSourceNode) {
+  if(!rec) return;
+  const my = rec.gen;
+  rec.live?.stop(); rec.live = undefined;
+  paintPanel('', '');
+  if(useDevice()) {
+    if(!source) { setNote('Mikrofon oqimi topilmadi.', true); return; }
+    if(!modelReady()) {
+      const m = MODELS.find((x) => x.id === sttPrefs().model)!;
+      setNote(`Telefonda yozish paytida matn shu qurilmadagi model bilan chiqadi (bir marta yuklanadi, ${m.size}). `, false, ['Yuklab olish', () => {
+        setNote('Yuklanmoqda… 0%');
+        downloadModel(m.id, (l, t) => { if(rec?.gen === my && t) setNote(`Yuklanmoqda… ${Math.floor(l / t * 100)}%`); })
+          .then(() => { if(rec?.gen === my) { setNote('Gapiring…'); startLive(source); } })
+          .catch((e) => { if(rec?.gen === my) setNote('Yuklab bo\'lmadi: ' + (e?.message || e), true); });
+      }]);
+      return;
+    }
+    setNote('Gapiring…');
+    rec.live = listenDevice(source, (d, f) => { if(rec?.gen === my) paintPanel(d, f); }, (e) => { if(rec?.gen === my) setNote(errText(e), true); });
+    return;
+  }
+  const track = source?.mediaStream?.getAudioTracks?.()[0];
+  rec.live = listenBrowser({
+    track,
+    onText: (d, f) => { if(rec?.gen === my) paintPanel(d, f); },
+    onEnd: (err) => { if(err && rec?.gen === my) setNote(errText(err), true); }
+  });
+}
+
 /** tweb ovoz yozishni boshlaganda chaqiradi (mikrofon oqimi tayyor bo'lgach). */
 export function tozaRecStart(source?: MediaStreamAudioSourceNode) {
   try { startBlob(source); } catch{ /* animatsiya muhim emas */ }
-  const p = sttPrefs();
-  if(!p.live || !SR) return;
-  try { if(IS_ANDROID && localStorage.getItem(LS_CONFLICT)) return; } catch{ /* yo'q */ }
-  const track = source?.mediaStream?.getAudioTracks?.()[0];
-  const finish = (how: 'send' | 'edit') => {
-    const text = capitalize(recSession?.text() || '');
+  if(!sttPrefs().live) return;
+  stopRec();
+  rec = {source, gen: ++gen};
+  const my = rec.gen;
+  const finish = async(how: 'send' | 'edit') => {
+    if(!rec || rec.gen !== my) return;
+    const live = rec.live;
+    if(panel) setNote(how === 'send' ? 'Yuborilmoqda…' : '');
+    const text = capitalize(await (live?.finish() ?? Promise.resolve('')));
     const input = chatInput();
     const rc = input?.recordingController;
     stopRec();
-    if(!text || !input) return;
+    if(!input) return;
     try { rc?.onCancelRecordClick?.(); } catch{ /* allaqachon to'xtagan */ }
+    if(!text) return;
     setTimeout(() => {
       try { input.insertAtCaret(text); } catch{ /* maydon yo'q */ }
       if(how === 'send') setTimeout(() => { try { input.sendMessage(); } catch{ /* yuborilmadi */ } }, 60);
     }, 60);
   };
-  openPanel('rec', () => finish('send'), () => finish('edit'));
-  let heard = false;
-  recSession = listen({
-    track,
-    onText: (t, i) => { heard = heard || !!(t || i); paintPanel(t, i); },
-    onEnd: (err) => {
-      if(err) {
-        // ba'zi Android telefonlarda mikrofonni yozish bilan bir vaqtda ikkinchi marta ochib bo'lmaydi
-        if(IS_ANDROID && (err === 'audio-capture' || err === 'network' && !heard)) { try { localStorage.setItem(LS_CONFLICT, '1'); } catch{ /* yo'q */ } }
-        panelNote(errText(err) + (err === 'audio-capture' ? ' Yozish bilan birga ishlamadi — yozish maydonidagi 🎙 Diktovka tugmasidan foydalaning.' : ''));
-      }
-    }
-  });
-  // Android: 8 soniyada hech narsa tanilmasa — tanishni to'xtatamiz (mikrofonni ovozli xabarga qoldiramiz)
-  if(IS_ANDROID) silentTimer = window.setTimeout(() => { if(!heard && recSession) { recSession.stop(); recSession = undefined; closePanel(); } }, 8000);
+  openPanel({kind: 'rec', onSend: () => finish('send'), onEdit: () => finish('edit'), onLang: () => startLive(source)});
+  startLive(source);
 }
 function stopRec() {
-  clearTimeout(silentTimer);
-  recSession?.stop(); recSession = undefined;
+  rec?.live?.stop();
+  rec = null;
   closePanel();
 }
 /** tweb yozishni tugatganda (yuborildi yoki bekor qilindi). */
@@ -197,33 +297,37 @@ export function tozaRecStop() {
 }
 
 // ------------------------------------------------------------------ Diktovka tugmasi
-let dictSession: Session | undefined, dictBtn: HTMLElement | undefined;
+let dict: Live | undefined, dictBtn: HTMLElement | undefined;
 function stopDict() {
-  dictSession?.stop(); dictSession = undefined;
+  dict?.stop(); dict = undefined;
   dictBtn?.classList.remove('on'); dictBtn = undefined;
   closePanel();
 }
 function startDict(btn: HTMLElement, input: any) {
-  if(dictSession) { stopDict(); return; }
+  if(dict) { stopDict(); return; }
   dictBtn = btn;
   btn.classList.add('on');
   try { input.messageInput?.focus?.(); } catch{ /* yo'q */ }
-  openPanel('dict', undefined, undefined, () => stopDict());
   let first = input.isInputEmpty?.() !== false;
-  dictSession = listen({
-    onText: (_t, i) => paintPanel('', i),
-    onFinal: (chunk) => {
-      let s = chunk.trim(); if(!s) return;
-      if(first) { s = capitalize(s); first = false; }
-      try { input.insertAtCaret(s + ' '); } catch{ /* maydon yo'q */ }
-    },
-    onEnd: (err) => {
-      if(err) { panelNote(errText(err)); setTimeout(() => { if(!dictSession) closePanel(); }, 3500); }
-      dictSession = undefined; dictBtn?.classList.remove('on'); dictBtn = undefined;
-      if(!err) closePanel();
-    }
-  });
-  if(!dictSession) { btn.classList.remove('on'); dictBtn = undefined; }
+  const begin = () => {
+    dict?.stop();
+    dict = listenBrowser({
+      onText: (_d, f) => paintPanel('', f),
+      onFinal: (chunk) => {
+        let s = chunk.trim(); if(!s) return;
+        if(first) { s = capitalize(s); first = false; }
+        try { input.insertAtCaret(s + ' '); } catch{ /* maydon yo'q */ }
+      },
+      onEnd: (err) => {
+        if(err) { setNote(errText(err), true); setTimeout(() => { if(!dict) closePanel(); }, 3500); }
+        dict = undefined; dictBtn?.classList.remove('on'); dictBtn = undefined;
+        if(!err) closePanel();
+      }
+    });
+  };
+  openPanel({kind: 'dict', onDone: () => stopDict(), onLang: begin});
+  begin();
+  if(!dict) { btn.classList.remove('on'); dictBtn = undefined; }
 }
 function mountButton() {
   const input = chatInput();
@@ -245,13 +349,10 @@ let started = false;
 export function startDictation() {
   if(started) return;
   started = true;
-  if(SR) {
-    window.setInterval(() => { try { mountButton(); } catch{ /* chat yo'q */ } }, 1500);
-    window.addEventListener(STT_EVENT, () => { try { mountButton(); } catch{ /* chat yo'q */ } });
-    window.addEventListener('resize', () => { if(panel) placeAbove(panel); });
-    document.addEventListener('visibilitychange', () => { if(document.hidden && dictSession) stopDict(); });
-  }
+  window.setInterval(() => { try { mountButton(); } catch{ /* chat yo'q */ } }, 1500);
+  window.addEventListener(STT_EVENT, () => { try { mountButton(); } catch{ /* chat yo'q */ } });
+  window.addEventListener('resize', () => { if(panel) placeAbove(panel.root); });
+  document.addEventListener('visibilitychange', () => { if(document.hidden && dict) stopDict(); });
 }
-/** Sozlamalardan: «yozish bilan birga ishlamadi» belgisini tozalash (qayta urinib ko'rish). */
-export const resetDictConflict = () => { try { localStorage.removeItem(LS_CONFLICT); } catch{ /* yo'q */ } };
-export const dictConflict = () => { try { return IS_ANDROID && !!localStorage.getItem(LS_CONFLICT); } catch{ return false; } };
+/** Telefonda yozish paytidagi matn shu qurilmadagi model bilan chiqadi. */
+export const liveNeedsModel = () => useDevice();

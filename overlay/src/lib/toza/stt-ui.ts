@@ -6,7 +6,7 @@ import {icon} from './icons';
 import {LANGS, MODELS} from './stt-core';
 import type {SttEngine} from './stt-core';
 import {deleteModel, downloadModel, modelReady, setSttPrefs, sttPrefs, trialState} from './stt';
-import {dictConflict, dictSupported, resetDictConflict} from './dict';
+import {dictSupported, liveNeedsModel} from './dict';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string)[]) => {
   const el = document.createElement(tag);
@@ -20,7 +20,7 @@ const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, 
 export function sttSummary(): string {
   const p = sttPrefs();
   const lang = LANGS.find((l) => l.id === p.lang)!.name;
-  return [p.live && dictSupported() ? 'Diktovka' : '', lang, modelReady() ? 'model yuklangan' : ''].filter(Boolean).join(' · ');
+  return [p.live ? 'Diktovka' : '', lang, modelReady() ? 'model yuklangan' : ''].filter(Boolean).join(' · ');
 }
 
 function sw(label: string, sub: string, get: () => boolean, set: (v: boolean) => void, ic: string, disabled = false) {
@@ -75,12 +75,10 @@ export function openSttSettings(needModel = false, back?: () => void) {
       info('shield', '100% maxfiy', 'Qurilmadagi model bilan ovoz hech qayerga yuborilmaydi: hammasi shu qurilmada qayta ishlanadi.'));
 
     const live = h('div', {className: 'tz-sec'},
-      sw('Yozib olish paytida matnga aylantirish', dictSupported() ? 'Ovozli xabar o\'rniga matn yuborish imkonini beradi: yozayotganda gapingiz tepada matn bo\'lib chiqadi.' : 'Bu brauzerda nutqni tanish yo\'q (Chrome, Edge yoki Safari kerak).',
-        () => sttPrefs().live, (v) => { setSttPrefs({live: v}); if(v) resetDictConflict(); }, 'mic', !dictSupported()),
-      sw('Diktovka tugmasi', 'Yozish maydonida 🎙: bosing va gapiring, matn o\'zi yoziladi.', () => sttPrefs().button, (v) => setSttPrefs({button: v}), 'edit', !dictSupported()),
-      ...(dictConflict() ? [h('div', {className: 'tz-hint'}, 'Bu telefonda ovozli xabar yozish bilan bir vaqtda ishlamadi, shuning uchun o\'chirib qo\'yildi. Diktovka tugmasi ishlayveradi. ',
-        h('a', {href: '#', onclick: (e: Event) => { e.preventDefault(); resetDictConflict(); render(); }}, 'Qayta urinish'))] : []),
-      h('div', {className: 'tz-hint'}, 'Diktovkani brauzerning nutqni tanish xizmati bajaradi (o\'zbek tili ham bor, internet kerak).'));
+      sw('Yozib olish paytida matnga aylantirish', liveNeedsModel() ? 'Ovozli xabar o\'rniga matn yuborish imkonini beradi. Telefonda matnni shu qurilmadagi model chiqaradi (pastda bir marta yuklab oling).' : 'Ovozli xabar o\'rniga matn yuborish imkonini beradi: yozayotganda gapingiz tepada matn bo\'lib chiqadi.',
+        () => sttPrefs().live, (v) => setSttPrefs({live: v}), 'mic'),
+      sw('Diktovka tugmasi', dictSupported() ? 'Yozish maydonida 🎙: bosing va gapiring, matn o\'zi yoziladi.' : 'Bu brauzerda nutqni tanish yo\'q (Chrome, Edge yoki Safari kerak).', () => sttPrefs().button, (v) => setSttPrefs({button: v}), 'edit', !dictSupported()),
+      h('div', {className: 'tz-hint'}, '🎙 Diktovka tugmasini brauzerning nutqni tanish xizmati bajaradi (o\'zbek tili ham bor, internet kerak).'));
 
     const langs = h('div', {className: 'tz-sec'}, h('b', {}, 'Til'));
     for(const l of LANGS) {

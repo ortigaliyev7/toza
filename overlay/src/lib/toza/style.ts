@@ -197,21 +197,33 @@ position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align
 .tz-pm-item:hover{background:rgba(255,255,255,.08)}
 .tz-pm-item.on{color:var(--primary-color,#8774e1)}
 video.tz-cover{object-fit:cover!important}
-.tz-dict{position:fixed;z-index:1000;box-sizing:border-box;padding:12px 14px;border-radius:20px;background:color-mix(in srgb,var(--surface-color,#fff) 92%,transparent);color:var(--primary-text-color,#000);box-shadow:0 8px 30px rgba(0,0,0,.18);border:1px solid var(--border-color,#dfe1e5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font:500 15px/1.4 var(--font-regular,system-ui,-apple-system,Roboto,sans-serif);animation:tzdi .22s cubic-bezier(.2,.9,.3,1.2)}
-@keyframes tzdi{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
-.tz-dict-head{display:flex;align-items:center;gap:10px;color:var(--secondary-text-color,#707579);font-size:13px;font-weight:600}
-.tz-dict-wave{display:inline-flex;align-items:center;gap:3px;height:16px}
-.tz-dict-wave i{display:block;width:3px;height:100%;border-radius:2px;background:var(--primary-color,#3390ec);animation:tzdw 1s ease-in-out infinite}
-.tz-dict-wave i:nth-child(2){animation-delay:-.75s}.tz-dict-wave i:nth-child(3){animation-delay:-.5s}.tz-dict-wave i:nth-child(4){animation-delay:-.25s}
-@keyframes tzdw{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-.tz-dict-body{margin-top:6px;max-height:30vh;overflow:auto;word-break:break-word}
-.tz-dict-interim{color:var(--secondary-text-color,#707579)}
-.tz-dict-err .tz-dict-interim{color:var(--danger-color,#df3f40)}
-.tz-dict-err .tz-dict-wave{display:none}
-.tz-dict-btns[hidden]{display:none!important}
-.tz-dict-btns{display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
-.tz-dict-btns button{border:0;border-radius:14px;height:36px;padding:0 14px;font:600 14px/1 var(--font-regular,system-ui,sans-serif);cursor:pointer;background:color-mix(in srgb,var(--primary-color,#3390ec) 12%,transparent);color:var(--primary-color,#3390ec)}
-.tz-dict-btns button.tz-dict-main{background:var(--primary-color,#3390ec);color:#fff}
+.tz-dict{position:fixed;z-index:1000;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;font-family:var(--font-regular,system-ui,-apple-system,Roboto,sans-serif);animation:tzdi .26s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes tzdi{from{transform:translateY(16px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+.tz-dchips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tz-dchip{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:0;border-radius:21px;cursor:pointer;background:color-mix(in srgb,var(--surface-color,#212121) 82%,transparent);color:var(--primary-text-color,#fff);font:600 16px/1 var(--font-regular,system-ui,sans-serif);box-shadow:0 4px 16px rgba(0,0,0,.25),inset 0 0 0 1px color-mix(in srgb,var(--primary-text-color,#fff) 8%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:transform .12s;-webkit-tap-highlight-color:transparent}
+.tz-dchip:active{transform:scale(.95)}
+.tz-dchip-ic{width:42px;padding:0;justify-content:center}
+.tz-dchip svg{flex:none}
+.tz-dlang{position:fixed;z-index:1001;min-width:200px;max-height:50vh;overflow:auto;padding:6px;border-radius:18px;background:color-mix(in srgb,var(--surface-color,#212121) 94%,transparent);box-shadow:0 10px 30px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);animation:tzdi .18s ease-out}
+.tz-dlang-i{display:block;width:100%;text-align:start;border:0;background:none;color:var(--primary-text-color,#fff);font:500 15px/1 var(--font-regular,system-ui,sans-serif);padding:12px 14px;border-radius:12px;cursor:pointer}
+.tz-dlang-i.on{color:var(--primary-color,#3390ec);font-weight:700}
+.tz-dlang-i:hover{background:color-mix(in srgb,var(--primary-text-color,#fff) 7%,transparent)}
+.tz-dcard{--tz-lv:0;position:relative;box-sizing:border-box;padding:16px 20px;min-height:62px;max-height:34vh;overflow:auto;border-radius:26px;color:var(--primary-text-color,#fff);font:500 21px/1.38 var(--font-regular,system-ui,sans-serif);word-break:break-word;cursor:text;
+background:radial-gradient(120% 140% at 0% 0%,color-mix(in srgb,var(--primary-color,#3390ec) 16%,transparent),transparent 60%),radial-gradient(120% 140% at 100% 100%,color-mix(in srgb,#8e5cf7 22%,transparent),transparent 60%),color-mix(in srgb,var(--surface-color,#1c1c1e) 88%,transparent);
+-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+box-shadow:0 0 0 1.5px color-mix(in srgb,#f5c46b 55%,transparent),0 0 calc(14px + var(--tz-lv) * 26px) color-mix(in srgb,#f5c46b 38%,transparent),0 10px 34px rgba(0,0,0,.35);
+animation:tzglow 2.6s ease-in-out infinite;transition:box-shadow .12s linear}
+@keyframes tzglow{50%{box-shadow:0 0 0 1.5px color-mix(in srgb,#b48cff 60%,transparent),0 0 calc(18px + var(--tz-lv) * 26px) color-mix(in srgb,#b48cff 36%,transparent),0 10px 34px rgba(0,0,0,.35)}}
+.tz-dcard-fresh{color:var(--primary-color,#3390ec)}
+.tz-dcard-caret{display:inline-block;width:2px;height:1.05em;margin-inline-start:2px;vertical-align:-.15em;background:var(--primary-color,#3390ec);border-radius:1px;animation:tzcar 1s steps(1) infinite}
+@keyframes tzcar{50%{opacity:0}}
+.tz-dcard:not(.tz-has) .tz-dcard-caret{display:none}
+.tz-dcard-note{font:500 15px/1.4 var(--font-regular,system-ui,sans-serif);color:var(--secondary-text-color,#aaa)}
+.tz-dcard-note:empty{display:none}
+.tz-dcard.tz-has .tz-dcard-note:not(:empty){margin-top:6px}
+.tz-dcard.tz-err .tz-dcard-note{color:var(--danger-color,#df3f40)}
+.tz-dcard-act{margin-inline-start:6px;border:0;border-radius:14px;height:32px;padding:0 14px;background:var(--primary-color,#3390ec);color:#fff;font:600 14px/1 var(--font-regular,system-ui,sans-serif);cursor:pointer}
+@media (prefers-reduced-motion:reduce){.tz-dcard,.tz-dict{animation:none}}
 .tz-dictbtn{color:var(--secondary-text-color,#707579)}
 .tz-dictbtn.on{color:var(--primary-color,#3390ec);animation:tzdp 1.2s ease-in-out infinite}
 @keyframes tzdp{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--primary-color,#3390ec) 40%,transparent)}50%{box-shadow:0 0 0 8px transparent}}
