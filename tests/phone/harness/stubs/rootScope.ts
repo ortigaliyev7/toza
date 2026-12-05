@@ -8,10 +8,18 @@ const rootScope = {
   removeEventListener(name: string, fn: Fn) { listeners.get(name)?.delete(fn); },
   dispatchEvent(name: string, data?: any) { events.push([name, data]); listeners.get(name)?.forEach((f) => f(data)); },
   getPremium: () => false,
+  myId: 1,
   managers: {
     appMessagesManager: {
-      transcribeAudio: async(): Promise<never> => { throw {type: 'PREMIUM_ACCOUNT_REQUIRED'}; }
-    }
+      transcribeAudio: async(): Promise<never> => { throw {type: 'PREMIUM_ACCOUNT_REQUIRED'}; },
+      getDialogOnly: async(peerId: number) => ({peerId, folder_id: 0}),
+      editPeerFolders: async(peerIds: number[], folderId: number) => { calls.push(['editPeerFolders', peerIds, folderId]); }
+    },
+    apiUpdatesManager: {forceGetDifference: async() => { calls.push(['forceGetDifference']); }},
+    apiManager: {getBaseDcId: async() => 2},
+    dialogsStorage: {getFolderUnreadCount: async() => ({unreadUnmutedCount: 3})}
   }
 };
+const calls: any[] = ((window as any).__tzCalls ||= []);
+(window as any).__tzRoot = rootScope;
 export default rootScope;

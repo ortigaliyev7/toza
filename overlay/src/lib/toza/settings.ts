@@ -21,6 +21,8 @@ import {eyeCareActive} from './tools-core';
 import {playerPrefs, setPlayerPrefs} from './player';
 import {featureOn, setFeature} from './features';
 import {animPrefs, previewAnim, setAnimPrefs} from './anim';
+import {currentTier, dsPrefs, feedback, setDsPrefs, tierReason} from './ds';
+import type {DsPrefs} from './ds';
 import {profileDesignView} from './design';
 import {sttSummary} from './stt-ui';
 import type {AnimPrefs, AnimSpeed, AnimStyle} from './anim';
@@ -62,8 +64,15 @@ function seg(get: () => Script, set: (v: Script) => void) {
 }
 /** Bir nechta tanlovli tugmalar qatori (bittasi tanlanadi). */
 function choice<T extends string | number>(opts: [T, string][], get: () => T, set: (v: T) => void) {
-  const wrap = h('div', {className: 'tz-seg', role: 'radiogroup'});
-  const paint = () => wrap.querySelectorAll('button').forEach((b) => { const on = (b as HTMLElement).dataset.v === String(get()); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  const wrap = h('div', {className: 'tz-seg tz-seg-on', role: 'radiogroup'});
+  const ind = h('span', {className: 'tz-seg-ind'}); ind.setAttribute('aria-hidden', 'true');
+  // suzuvchi indikator (dizayn tizimi yoqilgan bo'lsa ko'rinadi, aks holda tanlangan tugma o'zi bo'yaladi)
+  const move = () => { const b = wrap.querySelector<HTMLElement>('button.on'); if(!b || !b.offsetWidth) return; ind.style.setProperty('--x', b.offsetLeft + 'px'); ind.style.setProperty('--w', b.offsetWidth + 'px'); };
+  const paint = () => {
+    wrap.querySelectorAll('button').forEach((b) => { const on = (b as HTMLElement).dataset.v === String(get()); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    requestAnimationFrame(() => { move(); if(!ind.style.getPropertyValue('--w')) setTimeout(move, 80); });
+  };
+  wrap.append(ind);
   for(const [v, label] of opts) wrap.append(h('button', {type: 'button', role: 'radio', onclick: () => { set(v); paint(); }}, label));
   wrap.querySelectorAll('button').forEach((b, i) => ((b as HTMLElement).dataset.v = String(opts[i][0])));
   paint();
@@ -76,6 +85,11 @@ const eyeSummary = () => {
 const animSummary = () => {
   const p = animPrefs();
   return p.on ? `${({soft: 'Yumshoq', pop: 'Sakrash', slide: 'Surilish'} as Record<AnimStyle, string>)[p.style]} · ${({slow: 'sekin', normal: 'o\'rtacha', fast: 'tez'} as Record<AnimSpeed, string>)[p.speed]}` : 'O\'chiq';
+};
+const dsSummary = () => {
+  const p = dsPrefs();
+  if(!p.on) return 'O\'chiq: Telegram\'ning asl ko\'rinishi';
+  return [p.accent === 'ios' ? 'iOS ko\'k' : 'Mavzu rangi', ({full: 'to\'liq effektlar', lite: 'yengil rejim', off: 'harakatsiz'} as Record<string, string>)[currentTier()]].join(' · ');
 };
 const scriptSummary = () => {
   const n: Record<Script, string> = {off: '', lat: 'lotinda', cyr: 'kirillda'};
@@ -153,6 +167,7 @@ export function openTozaSettings() {
       sec('Ko\'rish',
         nav('eye', 'Ko\'z asrash', eyeSummary(), () => viewEyeCare()),
         nav('play', 'Video pleyer', 'Imo-ishoralar, yorqinlik, davom ettirish', () => viewPlayer()),
+        nav('palette', 'Premium dizayn', dsSummary(), () => viewDs()),
         nav('spark', 'Animatsiyalar', animSummary(), () => viewAnim()),
         nav('palette', 'Profil dizayni', 'Ism rangi va profil rangi', () => viewDesign())),
       sec('Aloqa va qo\'ng\'iroqlar',
@@ -166,7 +181,7 @@ export function openTozaSettings() {
         nav('users', 'Akkauntlar', 'Tez almashtirish va har biriga bildirishnoma', () => viewAccounts()),
         nav('save', 'Sozlamalar zaxira nusxasi', 'Faylga saqlash va boshqa qurilmada tiklash', () => viewBackupFile())),
       sec('Qo\'shimchalarni yoqish/o\'chirish',
-        check('Pastki panel (telefon)', 'Chatlar · Yangiliklar · Kontaktlar · Sozlamalar · Profil. «Profil»ni bosib tursangiz — akkauntlar.', () => featureOn('tabbar'), (v) => setFeature('tabbar', v), 'contact'),
+        check('Pastki panel (telefon)', 'Chatlar · Yangiliklar · Sozlamalar · Profil. «Profil»ni bosib tursangiz — akkauntlar.', () => featureOn('tabbar'), (v) => setFeature('tabbar', v), 'contact'),
         check('Video pleyer qo\'shimchalari', 'O\'chirsangiz Telegram\'ning oddiy pleyeri qoladi.', () => featureOn('player'), (v) => setFeature('player', v), 'play'),
         check('Toifa bo\'yicha belgilash', 'Bosib turib belgilaganda chiqadigan «O\'qilmagan», «Kanallar»… qatori.', () => featureOn('selbar'), (v) => setFeature('selbar', v), 'check'),
         check('Bosib turib yozish', 'Telefonda: mikrofonni bosib turing — yoziladi, qo\'yib yuboring — yuboriladi, chapga suring — bekor, tepaga — qulflash. Qisqa bosish: ovoz ↔ dumaloq video.', () => featureOn('holdrec'), (v) => setFeature('holdrec', v), 'mic'),
@@ -177,7 +192,7 @@ export function openTozaSettings() {
         nav('bell', 'Kalit so\'zlar', kwOn ? `Yoqilgan · ${kwN} ta so'z` : 'O\'chiq', () => viewKeywords()),
         nav('abc', 'Lotin ↔ Kirill', scriptSummary(), () => viewTranslit())),
       sec('Telegram\'ning o\'zida',
-        info('translate', 'Tarjima', 'Xabarni bosib turing → «Tarjima qilish»'),
+        info('translate', 'Tarjima', 'Butun chat, Premium\'siz ham: chat menyusi (⋮) → «Tarjima qilish». Bitta xabar: bosib turing → «Tarjima qilish»'),
         info('users', 'Akkauntlar va papkalar', 'Menyu → akkaunt qo\'shish (3 tagacha); Sozlamalar → Chat papkalari'),
         info('palette', 'Ko\'rinish', 'Rang: «Toza profilim». Shrift, fon, tungi rejim: Sozlamalar → Umumiy'))
     );
@@ -279,6 +294,35 @@ export function openTozaSettings() {
     const box = h('div', {}, 'Yuklanmoqda…');
     sub('Profil dizayni', box);
     try { box.replaceChildren(await profileDesignView(note)); } catch(e: any) { box.replaceChildren(note('Ochib bo\'lmadi: ' + (e?.type || e?.message || e), '#d33')); }
+  }
+
+  function viewDs() {
+    const set = (p: Partial<DsPrefs>) => { setDsPrefs(p); reason.textContent = tierReason(); };
+    const reason = h('div', {className: 'tz-hint'}, tierReason());
+    const ok = h('button', {className: 'tz-main', type: 'button', onclick: () => feedback(ok, true)}, 'Muvaffaqiyat');
+    const bad = h('button', {type: 'button', onclick: () => feedback(bad, false)}, 'Xato');
+    const skel = h('div', {style: 'display:flex;gap:10px;align-items:center;margin:10px 0 4px'},
+      h('div', {className: 'tz-skel', style: 'width:40px;height:40px;border-radius:50%;flex:none'}),
+      h('div', {style: 'flex:1;display:flex;flex-direction:column;gap:6px'}, h('div', {className: 'tz-skel', style: 'width:60%'}), h('div', {className: 'tz-skel', style: 'width:85%'})));
+    sub('Premium dizayn',
+      check('Premium dizayn', 'iOS uslubidagi ranglar, Inter/SF shrift, shisha panellar va yagona animatsiya tizimi. O\'chirsangiz Telegram\'ning asl ko\'rinishi qaytadi.', () => dsPrefs().on, (v) => set({on: v}), 'palette'),
+      h('div', {className: 'tz-sec'}, h('b', {}, 'Aksent rang'),
+        choice<DsPrefs['accent']>([['ios', 'iOS ko\'k'], ['theme', 'Mavzu rangi']], () => dsPrefs().accent, (v) => set({accent: v})),
+        check('Yumshoq fon ranglari', 'Kunduzi yumshoq kulrang, tunda sof qora emas, chuqur grafit. O\'zingiz rangli mavzu tanlagan bo\'lsangiz, uning foni saqlanadi.', () => dsPrefs().surfaces, (v) => set({surfaces: v}), 'moon')),
+      h('div', {className: 'tz-sec'}, h('b', {}, 'Shisha effekti (blur)'),
+        choice<DsPrefs['glass']>([['auto', 'Avto'], ['on', 'Yoqilgan'], ['off', 'O\'chiq']], () => dsPrefs().glass, (v) => set({glass: v})),
+        h('b', {}, 'Animatsiya kuchi'),
+        choice<DsPrefs['motion']>([['auto', 'Avto'], ['full', 'To\'liq'], ['lite', 'Yengil']], () => dsPrefs().motion, (v) => set({motion: v})),
+        reason,
+        h('div', {className: 'tz-hint'}, 'Telefonda «Harakatni kamaytirish» yoqilgan bo\'lsa animatsiyalar o\'zi o\'chadi.')),
+      h('div', {className: 'tz-sec'}, h('b', {}, 'Imo-ishora va javob'),
+        check('Tebranish', 'Kalit, tugma, menyu va xabar yuborishda yengil tebranish (Android; iPhone\'da iOS 18+).', () => dsPrefs().haptics, (v) => set({haptics: v}), 'phone'),
+        check('Tortib yangilash', 'Chatlar ro\'yxati tepasida pastga torting.', () => dsPrefs().ptr, (v) => set({ptr: v}), 'arrowDown'),
+        check('Ulanish holati tepada', 'Ulanish uzilganda yoki yangilanayotganda ekran tepasida kichik panel.', () => dsPrefs().island, (v) => set({island: v}), 'signal'),
+        h('b', {}, 'Chatni chapga surish: Arxiv / O\'chirish'),
+        choice<DsPrefs['swipe']>([['auto', 'Avto'], ['on', 'Doim'], ['off', 'O\'chiq']], () => dsPrefs().swipe, (v) => set({swipe: v})),
+        h('div', {className: 'tz-hint'}, 'Avto: papkalar bo\'lmasa ishlaydi (papkalar bo\'lsa surish papkani almashtiradi). Oxirigacha surilsa darrov arxivlanadi.')),
+      h('div', {className: 'tz-sec'}, h('b', {}, 'Namuna'), skel, row(ok, bad)));
   }
 
   function viewAnim() {

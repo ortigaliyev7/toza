@@ -12,9 +12,11 @@ const STUBS = {
   '@lib/calls/callsController': 'callsController.ts',
   '@lib/calls/callState': 'callState.ts',
   '@helpers/middleware': 'middleware.ts',
-  '@lib/accounts/accountController': 'accountController.ts',
-  '@lib/accounts/getCurrentAccount': 'getCurrentAccount.ts',
-  '@lib/getProxiedManagers': 'getProxiedManagers.ts'
+  '@helpers/themeController': 'themeController.ts',
+  '@components/popups/deleteDialog': 'deleteDialog.ts',
+  '@lib/accounts/accountController': 'accounts.ts',
+  '@lib/accounts/getCurrentAccount': 'accounts.ts',
+  '@lib/getProxiedManagers': 'accounts.ts'
 };
 const tweb = {
   name: 'tweb-stubs',
@@ -29,7 +31,7 @@ const tweb = {
 
 export async function buildHarness() {
   await build({
-    entryPoints: [path.join(here, 'entry.ts'), path.join(here, 'feed-entry.ts')],
+    entryPoints: [path.join(here, 'entry.ts'), path.join(here, 'ds-entry.ts'), path.join(here, 'feed-entry.ts')],
     bundle: true,
     format: 'esm',
     splitting: true,                       // dict.ts → import('./stt-ui') alohida bo'lak bo'lib qoladi (asl ilovadagidek)
