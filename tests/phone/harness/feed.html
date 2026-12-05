@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Toza — Yangiliklar sinovi</title>
+<style>
+  /* tweb'ning yorug' mavzusidagi asosiy ranglar */
+  :root{--primary-color:#3390ec;--surface-color:#fff;--background-color:#f4f4f5;--primary-text-color:#000;--secondary-text-color:#707579;--border-color:#dfe1e5;--font-regular:Roboto,system-ui,-apple-system,sans-serif}
+  html.night{--primary-color:#8774e1;--surface-color:#212121;--background-color:#181818;--primary-text-color:#fff;--secondary-text-color:#aaa;--border-color:#2f2f2f}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--background-color);color:var(--primary-text-color);font-family:var(--font-regular)}
+  #column-left{height:100%;max-width:420px;border-right:1px solid var(--border-color);background:var(--surface-color)}
+  .item-main{height:100%;display:flex;flex-direction:column}
+  #folders-container{flex:1;overflow:hidden}
+  #folders-container .scrollable{height:100%;overflow:auto}
+  .chatlist-chat{display:flex;gap:12px;align-items:center;padding:8px 12px}
+  .chatlist-chat i{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#0d9488,#22d3ee);flex:none}
+  .chatlist-chat small{color:var(--secondary-text-color);display:block}
+</style>
+</head>
+<body>
+<div id="column-left"><div class="item-main"><div id="folders-container"><div class="scrollable"></div></div></div></div>
+<script type="module" src="out/feed-entry.js"></script>
+</body>
+</html>
