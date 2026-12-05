@@ -1,7 +1,8 @@
 // Toza dizayn tizimi uslublari (ds.ts qo'yadi). Hammasi `html.tz-ds` ostida: o'chirilsa tweb'ning asl ko'rinishi qaytadi.
 // Qoidalar:
 //  - harakat faqat transform/opacity bilan (GPU, asosiy oqimni band qilmaydi), shisha faqat `tz-glass` bo'lsa;
-//  - tweb'ning JS bilan vaqtlangan o'tishlari (sahifa, chat ochilishi) davomiyligi o'zgarmaydi, faqat egri chizig'i;
+//  - tweb'ning JS bilan vaqtlangan o'tishlari (sahifa surilishi, chat ochilishi) tweb'ning o'zidek qoladi: ular 200–250 ms,
+//    tez boshlanadigan egri chiziq bilan surilish ko'zga ilinmay «sakrab» ochilardi;
 //  - `body.animation-level-2` = tweb'da animatsiyalar to'liq (Reduce Motion yoki «energiya tejash»da bu klass yo'q);
 //  - `tz-m-lite` = kuchsiz qurilma: blur, stagger, shimmer o'chadi.
 // Vaqtlar ds-core.ts → MOTION bilan bir xil.
@@ -29,8 +30,6 @@ html.tz-ds{
 --tz-glass-line:rgba(255,255,255,.55);
 --tz-blur:saturate(180%) blur(22px);
 --font-regular:-apple-system,BlinkMacSystemFont,"SF Pro Text","Toza Inter","Inter","Roboto","Segoe UI",apple color emoji,sans-serif;
---transition-standard-easing:var(--tz-ease-ios);
---layer-transition:.2s var(--tz-ease-ios);
 --btn-menu-transition:.2s var(--tz-spring);
 --popup-transition-function:var(--tz-ease-ios);
 --popup-transition-time:.22s;
