@@ -317,6 +317,7 @@ function startLive(source?: MediaStreamAudioSourceNode) {
 /** tweb ovoz yozishni boshlaganda chaqiradi (mikrofon oqimi tayyor bo'lgach). */
 export function tozaRecStart(source?: MediaStreamAudioSourceNode) {
   try { startBlob(source); } catch{ /* animatsiya muhim emas */ }
+  try { window.dispatchEvent(new CustomEvent('toza-rec', {detail: {phase: 'start', source}})); } catch{ /* Tozachi ovozga qarab og'iz ochadi */ }
   if(!sttPrefs().live || !liveAvailable()) return;
   stopRec();
   rec = {source, gen: ++gen};
@@ -348,6 +349,7 @@ function stopRec() {
 /** tweb yozishni tugatganda (yuborildi yoki bekor qilindi). */
 export function tozaRecStop() {
   stopBlob();
+  try { window.dispatchEvent(new CustomEvent('toza-rec', {detail: {phase: 'stop'}})); } catch{ /* Tozachi */ }
   stopRec();
 }
 

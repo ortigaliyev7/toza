@@ -76,8 +76,9 @@ export class IdbStore implements ArchiveStore {
     return ((await wrap((await this.tx('readonly')).index('p').getAll(peerId))) as Row[]).map(strip);
   }
 
+  /** Xabar yozuvlari. `~` bilan boshlanadigan xizmat yozuvlari (masalan, Tozachi sozlamalari) ro'yxatlarga kirmaydi. */
   async all() {
-    return ((await wrap((await this.tx('readonly')).getAll())) as Row[]).map(strip);
+    return ((await wrap((await this.tx('readonly')).getAll())) as Row[]).filter((r) => !r.k.startsWith('~')).map(strip);
   }
 
   async remove(keys: string[]) {

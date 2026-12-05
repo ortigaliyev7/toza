@@ -169,6 +169,7 @@ export function openTozaSettings() {
         nav('play', 'Video pleyer', 'Imo-ishoralar, yorqinlik, davom ettirish', () => viewPlayer()),
         nav('palette', 'Premium dizayn', dsSummary(), () => viewDs()),
         nav('spark', 'Animatsiyalar', animSummary(), () => viewAnim()),
+        nav('spark', 'Tozachi', 'Jonli hamroh: ko\'rinishi, xarakteri, sinxronizatsiya', () => { import('./mascot-ui').then((m) => sub('Tozachi', m.mascotSettingsView())); }),
         nav('palette', 'Profil dizayni', 'Ism rangi va profil rangi', () => viewDesign())),
       sec('Aloqa va qo\'ng\'iroqlar',
         nav('shield', 'Toza ko\'prigi (proksi)', ({auto: 'Avtomatik', bridge: 'Doim yoqilgan', direct: 'O\'chiq'} as Record<string, string>)[netMode()] + ' · hozir: ' + routeLabel(), () => viewNet()),
