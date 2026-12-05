@@ -320,4 +320,5 @@ export function startDs() {
   measureFrames();
   watchBattery();
   import('./gestures').then((m) => m.startGestures()).catch((): void => undefined);
+  import('./fx').then((m) => m.startFx()).catch((): void => undefined);
 }
