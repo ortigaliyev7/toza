@@ -42,7 +42,7 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
-      - name: Imzo kaliti (har safar bir xil: yangi APK eskisi ustidan o'rnatiladi)
+      - name: "Imzo kaliti (har safar bir xil, yangi APK eskisi ustidan o'rnatiladi)"
         env:
           KS: ${{ secrets.TOZA_KEYSTORE_BASE64 }}
         run: |
