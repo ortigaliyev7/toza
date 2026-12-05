@@ -46,7 +46,10 @@ const P: Record<string, string> = {
   phone: '<path d="M5 4.5h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 5.6 5.6l1.4-2.3 4.5 1.8v3.5a2 2 0 0 1-2 2A16.5 16.5 0 0 1 3 6.5a2 2 0 0 1 2-2z"/>',
   install: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7.5v7"/><path d="M9 11.8l3 3 3-3"/>',
   save: '<path d="M5 3.5h11l3.5 3.5v13.5h-14.5z"/><path d="M8 3.5v5h7v-5"/><rect x="8" y="13" width="8" height="5" rx="1"/>',
-  chevron: '<path d="M9.5 6l6 6-6 6"/>'
+  chevron: '<path d="M9.5 6l6 6-6 6"/>',
+  archive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1.2"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M10 12.5h4"/>',
+  unarchive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1.2"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M12 17v-5.5M9.5 14l2.5-2.5 2.5 2.5"/>',
+  arrowDown: '<path d="M12 5v14"/><path d="M6.5 13.5L12 19l5.5-5.5"/>'
 };
 export function icon(name: string, size = 20): SVGSVGElement {
   const wrap = document.createElement('div');

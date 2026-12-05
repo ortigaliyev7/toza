@@ -5,6 +5,7 @@ import {tozaRecStart, tozaRecStop, startDictation, liveNeedsModel} from '../../.
 import {startHoldRecord} from '../../../overlay/src/lib/toza/holdrec';
 import {startCallBoost} from '../../../overlay/src/lib/toza/calls';
 import {tozaTranscribe} from '../../../overlay/src/lib/toza/stt';
+import {tozaTranslateLocal, localTranslateSupported} from '../../../overlay/src/lib/toza/translate';
 import callsController from './stubs/callsController';
 import CALL_STATE from './stubs/callState';
 
@@ -132,6 +133,7 @@ function startCall(net: Net = {rtt: 0.06, kbps: 2500}) {
   appImManager: {chat: {input}},
   log, input, voiceBlob, incomingVoice, startCall,
   liveNeedsModel,
+  tozaTranslateLocal, localTranslateSupported, // patches/0008: Telegram tarjima qilmasa, translatableMessage.ts shuni chaqiradi
   ready: true
 };
 startDictation();
