@@ -153,6 +153,20 @@ ${F} .tz-skel:after{content:"";position:absolute;inset:0;transform:translateX(-1
 html.tz-ds.tz-m-lite :is(.tz-tabbar,.btn-menu,.toast,.tz-upd,.tz-island,.tz-back,.btn-menu-overlay){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.tz-ds.tz-m-lite .tz-tabbar{background:var(--surface-color)}
 
+/* ---------------------------------------------------------------- fx.ts: chang bo'lib sochilish, ovoz yuborish/bekor qilish */
+html.tz-ds .tz-fx-canvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:99996;pointer-events:none}
+html.tz-ds.tz-m-full .tz-dusting.bubble,html.tz-ds.tz-m-full .tz-dusting :is(.bubble-content-wrapper,.bubble){filter:url(#tz-dust-f)}
+html.tz-ds .chatlist-chat.tz-dusting{visibility:hidden}
+html.tz-ds .tz-fx-ring{position:fixed;width:52px;height:52px;border-radius:50%;border:2px solid var(--primary-color);pointer-events:none;z-index:99996}
+html.tz-ds .tz-fx-pill{position:fixed;display:flex;align-items:center;gap:2px;height:30px;padding:0 10px;border-radius:15px;background:var(--primary-color);box-shadow:0 6px 18px color-mix(in srgb,var(--primary-color) 45%,transparent);pointer-events:none;z-index:99996}
+html.tz-ds .tz-fx-pill i{display:block;width:3px;border-radius:2px;background:#fff;opacity:.9}
+html.tz-ds .tz-fx-bin{position:fixed;width:0;height:0;pointer-events:none;z-index:99996}
+html.tz-ds .tz-fx-mic{position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--danger-color,#ff3b30);color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+html.tz-ds .tz-fx-can{position:absolute;left:0;top:0;width:26px;height:30px}
+html.tz-ds .tz-fx-body{position:absolute;left:3px;right:3px;top:7px;bottom:0;border-radius:3px 3px 6px 6px;background:var(--secondary-text-color,#8e8e93);background-image:repeating-linear-gradient(90deg,transparent 0 5px,rgba(255,255,255,.35) 5px 6px)}
+html.tz-ds .tz-fx-lid{position:absolute;left:0;right:0;top:2px;height:4px;border-radius:2px;background:var(--secondary-text-color,#8e8e93);transform-origin:0 100%}
+html.tz-ds .tz-fx-lid:before{content:"";position:absolute;left:9px;top:-3px;width:8px;height:3px;border-radius:2px 2px 0 0;background:inherit}
+
 @keyframes tz-fade{from{opacity:0}to{opacity:1}}
 @keyframes tz-rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes tz-sheet{from{opacity:.4;transform:translateY(40px)}to{opacity:1;transform:none}}

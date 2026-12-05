@@ -5,15 +5,19 @@
 import rootScope from '@lib/rootScope';
 import themeController from '@helpers/themeController';
 import {DS_CSS} from './ds-css';
-import {EASE, HAPTIC, Haptic, framesSlow, motionTier, paletteFor, springCss, springPoints, Tier, TierEnv} from './ds-core';
+import {DARK, EASE, HAPTIC, Haptic, LIGHT, framesSlow, motionTier, paletteFor, springCss, springPoints, Tier, TierEnv} from './ds-core';
+import {customPalette, scaleHaptic} from './qulay-core';
+import type {CustomTheme, HapticLevel} from './qulay-core';
 
 export type DsPrefs = {
   on: boolean;
-  accent: 'ios' | 'theme';           // aksent: iOS ko'k yoki tanlangan mavzu rangi
+  accent: 'ios' | 'theme' | 'custom'; // aksent: iOS ko'k, tanlangan mavzu rangi yoki rasmdan yasalgan shaxsiy mavzu
+  custom?: CustomTheme;              // mavzu yaratuvchi (qulay-ui.ts)
   surfaces: boolean;                 // yumshoq fon ranglari (yorug'da kulrang, tungida grafit)
   glass: 'auto' | 'on' | 'off';      // Liquid Glass (blur)
   motion: 'auto' | 'full' | 'lite';  // animatsiya kuchi
   haptics: boolean;
+  hapLevel?: HapticLevel;            // tebranish kuchi: 1 yengil, 2 o'rta, 3 kuchli
   swipe: 'auto' | 'on' | 'off';      // chatni surib arxivlash/o'chirish
   ptr: boolean;                      // tortib yangilash
   island: boolean;                   // yuqoridagi ulanish holati
@@ -32,6 +36,9 @@ export function setDsPrefs(p: Partial<DsPrefs>) {
 
 // ---------------------------------------------------------------- qurilma va animatsiya darajasi
 const env: TierEnv = {};
+let saverActive = false;
+/** Batareya tejash rejimi (qulay.ts) yoqilganda effektlar yengillashadi. */
+export function setSaverTier(on: boolean) { if(on !== saverActive) { saverActive = on; applyDs(dsPrefs()); } }
 const root = () => document.documentElement;
 function twebLevel(): 0 | 1 | 2 | undefined {
   const b = document.body?.classList;
@@ -45,6 +52,7 @@ export function currentTier(): Tier {
   const n = navigator as any;
   return motionTier({
     ...env,
+    lowBattery: env.lowBattery || saverActive,
     reduce: matchMedia?.('(prefers-reduced-motion: reduce)').matches,
     twebLevel: twebLevel(),
     cores: n.hardwareConcurrency,
@@ -59,6 +67,7 @@ export function tierReason(): string {
   if(t === 'off') return 'Tizimda «Harakatni kamaytirish» yoki Telegram\'da animatsiyalar o\'chiq';
   if(dsPrefs().motion !== 'auto') return 'Qo\'lda tanlangan';
   if(t === 'full') return 'Qurilma kuchli: hamma effektlar yoqilgan';
+  if(saverActive) return 'Batareya tejash yoqilgan: effektlar yengillashtirildi';
   if(env.lowBattery) return 'Batareya kam: effektlar yengillashtirildi';
   if(env.slowFrames) return 'Ekran sekin chizyapti: effektlar yengillashtirildi';
   if(n.connection?.saveData) return 'Trafik tejash yoqilgan';
@@ -91,7 +100,7 @@ export function applyDs(prev?: DsPrefs) {
       el.style.setProperty('--tz-spring-smooth', EASE.ios);
     }
   }
-  const colorsChanged = !prev || prev.on !== p.on || prev.accent !== p.accent || prev.surfaces !== p.surfaces;
+  const colorsChanged = !prev || prev.on !== p.on || prev.accent !== p.accent || prev.surfaces !== p.surfaces || JSON.stringify(prev.custom) !== JSON.stringify(p.custom);
   if(colorsChanged) paint(!!prev);
 }
 
@@ -116,7 +125,9 @@ function paint(userAction = false) {
   const night = root().classList.contains('night');
   let themeName: string | undefined;
   try { themeName = tc.getTheme?.()?.name; } catch{ /* yo'q */ }
-  const pal = paletteFor({night, themeName, accent: p.accent, surfaces: p.surfaces});
+  const custom = p.accent === 'custom' && p.custom ? p.custom : null;
+  const pal = paletteFor({night, themeName, accent: custom ? 'theme' : p.accent === 'custom' ? 'ios' : p.accent, surfaces: p.surfaces});
+  if(custom) Object.assign(pal, customPalette(custom, night, {...(night ? DARK : LIGHT), ...pal}));
   for(const [name, hex] of Object.entries(pal)) {
     try { tc.applyAppColor?.({name, hex, element: root(), isNight: night}); } catch{ root().style.setProperty('--' + name, hex); }
   }
@@ -133,7 +144,9 @@ export function haptic(kind: Haptic = 'tap') {
   const now = performance.now();
   if(now - lastHap < 45) return;
   lastHap = now;
-  try { if(typeof navigator.vibrate === 'function' && navigator.vibrate(HAPTIC[kind])) return; } catch{ /* yo'q */ }
+  const pat = scaleHaptic(HAPTIC[kind], p.hapLevel ?? 2);
+  if(!pat) return;
+  try { if(typeof navigator.vibrate === 'function' && navigator.vibrate(pat)) return; } catch{ /* yo'q */ }
   if(!IS_IOS) return;
   try {
     if(!iosSwitch?.isConnected) {
@@ -161,7 +174,9 @@ const on = () => root().classList.contains('tz-ds');
 
 // ---------------------------------------------------------------- ulanish holati (Dynamic Island uslubida)
 let island: HTMLElement | null = null, islandText: HTMLElement | null = null;
-let netDown = false, syncing = false, offline = false, wasDown = false, showT = 0, hideT = 0, baseDc = 0;
+let netDown = false, syncing = false, offline = false, wasDown = false, showT = 0, hideT = 0, baseDc = 0, outbox = 0;
+/** Yuborilmay navbatda turgan xabarlar soni (qulay.ts): internet yo'q paytda panelda ko'rinadi. */
+export function setOutbox(n: number) { if(n !== outbox) { outbox = Math.max(0, n); islandUpdate(); } }
 function islandEl() {
   if(island?.isConnected) return island;
   island = document.createElement('div'); island.className = 'tz-island'; island.hidden = true;
@@ -174,7 +189,8 @@ function islandEl() {
 function islandUpdate() {
   const p = dsPrefs();
   const narrow = matchMedia('(max-width: 925px)').matches;
-  const want = offline ? 'Internet yo\'q' : netDown ? 'Ulanmoqda…' : syncing ? 'Yangilanmoqda…' : '';
+  const q = outbox && (offline || netDown) ? ` · navbatda ${outbox} ta xabar` : '';
+  const want = (offline ? 'Internet yo\'q' : netDown ? 'Ulanmoqda…' : syncing ? 'Yangilanmoqda…' : '') + (offline || netDown ? q : '');
   if(!p.on || !p.island || !narrow) { if(island) island.hidden = true; return; }
   clearTimeout(hideT);
   if(want) {
@@ -320,4 +336,5 @@ export function startDs() {
   measureFrames();
   watchBattery();
   import('./gestures').then((m) => m.startGestures()).catch((): void => undefined);
+  import('./fx').then((m) => m.startFx()).catch((): void => undefined);
 }

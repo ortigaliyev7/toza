@@ -18,6 +18,8 @@ html = html.replace(/<path id="logo"[^>]*>/, LOGO);
 const intro = fs.readFileSync(`${src}/toza-intro.html`, 'utf8');
 must(html.includes('</body>'), '</body>');
 html = html.replace('</body>', intro + '\n  </body>');
+// Tez ochilish: oxirgi chatlar ro'yxati nusxasi JS yuklanguncha darrov ko'rinadi (overlay/toza-snap.html)
+if(fs.existsSync(`${src}/toza-snap.html`)) html = html.replace('</body>', fs.readFileSync(`${src}/toza-snap.html`, 'utf8') + '\n  </body>');
 // Android Chrome (108+) klaviatura ochilganda sahifani siljitadi va chat sarlavhasi (profil) ekrandan chiqib ketadi.
 // `interactive-widget=resizes-content` — klaviatura chiqqanda sahifa kichrayadi, sarlavha joyida qoladi.
 if(!html.includes('interactive-widget')) html = html.replace('viewport-fit=cover"', 'viewport-fit=cover,interactive-widget=resizes-content"');

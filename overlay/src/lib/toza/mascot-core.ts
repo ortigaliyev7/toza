@@ -69,8 +69,20 @@ export function decodeLook(code: unknown): Look | null {
 export type Behavior = {
   on: boolean; side: 'left' | 'right'; speed: number; intensity: 'low' | 'normal' | 'high'; motion: 'auto' | 'reduced';
   sync: boolean; autoReply: boolean; hiddenUntil: number; holidays: boolean;
+  /** Tozachining ismi (foydalanuvchi qo'yadi). */
+  name: string;
+  /** Bo'sh turganda ekran bo'ylab o'zi sayr qiladi. */
+  roam: boolean;
 };
-export const DEFAULT_BEHAVIOR: Behavior = {on: true, side: 'left', speed: 1, intensity: 'normal', motion: 'auto', sync: true, autoReply: true, hiddenUntil: 0, holidays: true};
+export const DEFAULT_NAME = 'Tozachi';
+export const NAME_MAX = 16;
+/** Ism: boshqaruv belgilari va HTML belgilarisiz, bo'shliqlar qisqartirilgan, ko'pi bilan 16 belgi. */
+export function sanitizeName(v: unknown): string {
+  if(typeof v !== 'string') return DEFAULT_NAME;
+  const t = Array.from(v.replace(/[\u0000-\u001f\u007f-\u009f<>&"`\\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX).join('').trim();
+  return t || DEFAULT_NAME;
+}
+export const DEFAULT_BEHAVIOR: Behavior = {on: true, side: 'left', speed: 1, intensity: 'normal', motion: 'auto', sync: true, autoReply: true, hiddenUntil: 0, holidays: true, name: DEFAULT_NAME, roam: true};
 export function sanitizeBehavior(raw: any): Behavior {
   const r = raw && typeof raw === 'object' ? raw : {};
   const d = DEFAULT_BEHAVIOR;
@@ -78,12 +90,18 @@ export function sanitizeBehavior(raw: any): Behavior {
   return {
     on: r.on !== false, side: r.side === 'right' ? 'right' : 'left', speed: sp >= 0.5 && sp <= 1.6 ? Math.round(sp * 100) / 100 : d.speed,
     intensity: r.intensity === 'low' || r.intensity === 'high' ? r.intensity : 'normal', motion: r.motion === 'reduced' ? 'reduced' : 'auto',
-    sync: r.sync !== false, autoReply: r.autoReply !== false, hiddenUntil: Number(r.hiddenUntil) > 0 ? Number(r.hiddenUntil) : 0, holidays: r.holidays !== false
+    sync: r.sync !== false, autoReply: r.autoReply !== false, hiddenUntil: Number(r.hiddenUntil) > 0 ? Number(r.hiddenUntil) : 0, holidays: r.holidays !== false,
+    name: sanitizeName(r.name), roam: r.roam !== false
   };
 }
-export type MascotPrefs = {look: Look; behavior: Behavior; u: number};
+export type MascotPrefs = {look: Look; behavior: Behavior; u: number; img: string};
+/** Foydalanuvchi yuklagan rasm (data URL). Faqat rasm turlari va o'lcham chegarasi ichida; boshqa hammasi bo'sh satr. */
+export const MAX_IMG = 160_000;
+export function sanitizeImg(v: unknown): string {
+  return typeof v === 'string' && v.length <= MAX_IMG && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : '';
+}
 export function sanitizePrefs(raw: any): MascotPrefs {
-  return {look: sanitizeLook(raw?.look), behavior: sanitizeBehavior(raw?.behavior), u: Number(raw?.u) > 0 ? Number(raw.u) : 0};
+  return {look: sanitizeLook(raw?.look), behavior: sanitizeBehavior(raw?.behavior), u: Number(raw?.u) > 0 ? Number(raw.u) : 0, img: sanitizeImg(raw?.img)};
 }
 /** Ikki qurilmadagi sozlamalardan yangisi yutadi (u — oxirgi o'zgarish vaqti, ms). Yashirish vaqti qurilmaga tegishli: ko'chirilmaydi. */
 export function mergePrefs(local: MascotPrefs, remote: MascotPrefs): MascotPrefs {
@@ -107,12 +125,12 @@ export type Face = 'sing' | 'idle' | 'happy' | 'joy' | 'excited' | 'sad' | 'surp
 /** Qo'lidagi/atrofidagi narsa. */
 export type Prop = 'note' | 'trophy' | 'none' | 'laptop' | 'bubble' | 'plane' | 'clock' | 'sparks' | 'broom' | 'pencil' | 'glass' | 'cloud' | 'zzz' | 'heart' | 'wifi' | 'question' | 'bang' | 'anger' | 'tear' | 'check' | 'hearts';
 /** Tana harakati (CSS animatsiya). */
-export type Motion = 'idle' | 'bounce' | 'jump' | 'wave' | 'type' | 'nod' | 'shake' | 'sway' | 'sweep' | 'droop' | 'hop' | 'float' | 'tremble' | 'tilt' | 'lean' | 'throw' | 'catch' | 'spin';
+export type Motion = 'idle' | 'walk' | 'bounce' | 'jump' | 'wave' | 'type' | 'nod' | 'shake' | 'sway' | 'sweep' | 'droop' | 'hop' | 'float' | 'tremble' | 'tilt' | 'lean' | 'throw' | 'catch' | 'spin';
 
 export type StateName =
   | 'idle' | 'wake' | 'greet' | 'enter' | 'typing' | 'longtyping' | 'send' | 'waiting' | 'received' | 'notice' | 'clean' | 'fix' | 'search'
   | 'move' | 'backup' | 'offline' | 'error' | 'success' | 'sleepy' | 'sleep' | 'tap' | 'record' | 'cleanup' | 'achieve'
-  | 'wave' | 'heart' | 'jump' | 'hello' | 'joy' | 'surprise' | 'bye' | 'together' | 'love' | 'catch'
+  | 'wave' | 'heart' | 'jump' | 'hello' | 'joy' | 'surprise' | 'bye' | 'together' | 'love' | 'catch' | 'walk' | 'visit'
   | `emo_${Emotion}`;
 
 export type StateDef = {face: Face; prop: Prop; motion: Motion; ms: number; prio: number; cooldown?: number};
@@ -143,6 +161,8 @@ export const STATES: Record<string, StateDef> = {
   tap: {face: 'happy', prop: 'none', motion: 'bounce', ms: 700, prio: 75, cooldown: 250},
   record: {face: 'sing', prop: 'note', motion: 'sway', ms: 0, prio: 34},
   cleanup: {face: 'focus', prop: 'broom', motion: 'sweep', ms: 0, prio: 42},
+  walk: {face: 'happy', prop: 'none', motion: 'walk', ms: 0, prio: 4},
+  visit: {face: 'happy', prop: 'plane', motion: 'walk', ms: 0, prio: 70},
   achieve: {face: 'joy', prop: 'trophy', motion: 'jump', ms: 2400, prio: 89, cooldown: 1000},
   // birgalikdagi (sinxron) harakatlar
   wave: {face: 'joy', prop: 'none', motion: 'wave', ms: 1800, prio: 80},
@@ -176,7 +196,7 @@ export const EVENT_STATE: Record<string, StateName> = {
   screen_transition: 'move', backup_started: 'backup', offline: 'offline', error: 'error', success: 'success', sleepy: 'sleepy', sleep: 'sleep', tap: 'tap',
   recording: 'record', cleanup: 'cleanup', achievement: 'achieve'
 };
-export const CONDITIONS = new Set(['typing', 'long_typing', 'waiting_reply', 'search', 'backup_started', 'offline', 'sleepy', 'sleep', 'recording', 'cleanup']);
+export const CONDITIONS = new Set(['typing', 'long_typing', 'waiting_reply', 'search', 'backup_started', 'offline', 'sleepy', 'sleep', 'recording', 'cleanup', 'walk', 'visit']);
 
 export type Playing = {state: StateName; until: number; started: number; key: string};
 /**
@@ -277,13 +297,18 @@ export class IdleDirector {
 
 // ---------------------------------------------------------------- ikki foydalanuvchi sinxronizatsiyasi
 /** Sherikka yuboriladigan hodisalar. Boshqa hech narsa (xabar matni, chat nomi…) yuborilmaydi. */
-export const SYNC_KINDS = ['hello', 'wave', 'heart', 'jump', 'greet', 'joy', 'surprise', 'bye', 'emo'] as const;
+export const SYNC_KINDS = ['hello', 'wave', 'heart', 'jump', 'greet', 'joy', 'surprise', 'bye', 'emo', 'visit'] as const;
+/** Mehmonga borganda yetkaziladigan tayyor gaplar. Erkin matn yuborilmaydi: real vaqt kanalidan faqat gap raqami boradi. */
+export const VISIT_LINES = [
+  ['👋', 'Salom!'], ['💚', 'Seni sog\'indim'], ['📞', 'Qo\'ng\'iroq qil'], ['🙏', 'Rahmat!'], ['🎉', 'Tabriklayman!'],
+  ['☕', 'Choyga chiq'], ['⏳', 'Javobingni kutyapman'], ['🌙', 'Xayrli tun'], ['☀️', 'Xayrli tong'], ['🤗', 'Kechirasan']
+] as const;
 export type SyncKind = typeof SYNC_KINDS[number];
-export const SYNC_LABEL: Record<Exclude<SyncKind, 'emo' | 'hello'>, [string, string]> = {
+export const SYNC_LABEL: Record<Exclude<SyncKind, 'emo' | 'hello' | 'visit'>, [string, string]> = {
   wave: ['👋', 'Qo\'l silkitish'], heart: ['💚', 'Yurakcha'], jump: ['🦘', 'Birga sakrash'], greet: ['🙌', 'Salomlashish'],
   joy: ['🎉', 'Xursandchilik'], surprise: ['😮', 'Hayrat'], bye: ['👋🏻', 'Xayrlashish']
 };
-export type Packet = {k: SyncKind; n: string; r?: 1; e?: Emotion; l?: string; m?: Emotion};
+export type Packet = {k: SyncKind; n: string; r?: 1; e?: Emotion; l?: string; m?: Emotion; nm?: string; t?: number};
 export const PACKET_MARK = 'tozachi';
 /** Telegram `sendMessageEmojiInteraction` ichidagi JSON. `a: []` — rasmiy ilovalar bo'sh animatsiyani o'tkazib yuboradi. */
 export function encodePacket(p: Packet): string {
@@ -292,6 +317,8 @@ export function encodePacket(p: Packet): string {
   if(p.k === 'emo' && p.e) o[PACKET_MARK].e = p.e;
   if(p.l) o[PACKET_MARK].l = p.l;
   if(p.m) o[PACKET_MARK].m = p.m;
+  if(p.nm) o[PACKET_MARK].nm = p.nm;
+  if(p.k === 'visit') o[PACKET_MARK].t = p.t ?? 0;
   return JSON.stringify(o);
 }
 export const MAX_PACKET = 400;
@@ -308,6 +335,8 @@ export function decodePacket(data: unknown): Packet | null {
   if(t.k === 'emo') { if(!(EMOTIONS as readonly string[]).includes(t.e)) return null; p.e = t.e; }
   if(t.l !== undefined) { if(!decodeLook(t.l)) return null; p.l = t.l; }
   if(t.m !== undefined) { if(!(EMOTIONS as readonly string[]).includes(t.m)) return null; p.m = t.m; }
+  if(t.nm !== undefined) { if(typeof t.nm !== 'string' || sanitizeName(t.nm) !== t.nm) return null; p.nm = t.nm; }
+  if(t.k === 'visit') { if(!Number.isInteger(t.t) || t.t < 0 || t.t >= VISIT_LINES.length) return null; p.t = t.t; }
   return p;
 }
 export const nonce = (rnd: () => number = Math.random) => Array.from({length: 8}, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(rnd() * 36)]).join('');
@@ -373,6 +402,8 @@ export function reactTo(p: Packet, o: {myLastJoyAt: number; now: number; autoRep
     }
     case 'surprise': return {peerState: 'surprise', myState: 'surprise', reply: null};
     case 'bye': return {peerState: 'bye', myState: 'bye', reply: r('bye')};
+    // mehmon keldi: mening Tozachim ko'rib quvonadi va (avtojavob yoqilgan bo'lsa) qo'l silkitib javob beradi
+    case 'visit': return {peerState: 'hello', myState: 'notice', reply: r('wave')};
     case 'emo': {
       const e = p.e!;
       const mine: Partial<Record<Emotion, StateName>> = {sad: 'love', angry: 'surprise', love: 'catch', happy: 'joy', excited: 'jump', surprised: 'surprise', sleepy: 'emo_sleepy', confused: 'emo_thinking', thinking: 'emo_curious'};
@@ -482,3 +513,47 @@ export function holidayLook(l: Look, h: Holiday | null): Look {
   if(h === 'ramadan') return {...l, extra: 'lantern', mark: 'moon'};
   return {...l, hat: 'doppi', extra: 'sparkle'};
 }
+
+// ---------------------------------------------------------------- o'z rasmidan Tozachi
+/**
+ * Rasm fonini olib tashlash: chetlardan boshlab, chetdagi rangga yaqin (bir tekis fon) piksellarni shaffof qiladi.
+ * Faqat chetga ulangan fon o'chadi, personaj ichidagi oq joylar (ko'z, tana) saqlanadi. `px` RGBA, joyida o'zgaradi.
+ * Qaytaradi: o'chirilgan piksellar ulushi (0..1).
+ */
+export function removeBackground(px: Uint8ClampedArray, w: number, h: number, tol = 42): number {
+  const at = (i: number) => [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]];
+  // fon rangi = to'rt burchakning o'rtachasi (shaffof burchaklar hisobga olinmaydi)
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1].filter((i) => px[i * 4 + 3] > 200);
+  if(!corners.length) return 0;
+  const bg = [0, 1, 2].map((c) => corners.reduce((a, i) => a + at(i)[c], 0) / corners.length);
+  const dist = (i: number) => { const [r, g, b] = at(i); return Math.hypot(r - bg[0], g - bg[1], b - bg[2]); };
+  const seen = new Uint8Array(w * h), stack: number[] = [];
+  const push = (i: number) => { if(!seen[i] && px[i * 4 + 3] > 0 && dist(i) <= tol) { seen[i] = 1; stack.push(i); } else seen[i] = seen[i] || 2; };
+  for(let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for(let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  let n = 0;
+  while(stack.length) {
+    const i = stack.pop()!, x = i % w, y = (i - x) / w;
+    px[i * 4 + 3] = 0; n++;
+    if(x > 0) push(i - 1); if(x < w - 1) push(i + 1); if(y > 0) push(i - w); if(y < h - 1) push(i + w);
+  }
+  // yumshoq chet: fonga tegib turgan, rangi fonga yaqin piksellar yarim shaffof
+  for(let i = 0; i < w * h; i++) {
+    if(seen[i] === 1 || px[i * 4 + 3] === 0) continue;
+    const x = i % w, y = (i - x) / w;
+    const edge = (x > 0 && seen[i - 1] === 1) || (x < w - 1 && seen[i + 1] === 1) || (y > 0 && seen[i - w] === 1) || (y < h - 1 && seen[i + w] === 1);
+    if(edge) { const d = dist(i); if(d < tol * 2.2) px[i * 4 + 3] = Math.round(px[i * 4 + 3] * Math.min(1, d / (tol * 2.2))); }
+  }
+  return n / (w * h);
+}
+/** Shaffof bo'lmagan qismning chegarasi (rasmni kesish uchun). Bo'sh rasm uchun null. */
+export function opaqueBox(px: Uint8ClampedArray, w: number, h: number): {x: number; y: number; w: number; h: number} | null {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) if(px[(y * w + x) * 4 + 3] > 24) { if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+  return x1 < 0 ? null : {x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1};
+}
+/** Rasmli Tozachida yuz o'zgarmaydi: hissiyot yonida kichik belgi bilan ko'rsatiladi. */
+export const FACE_BADGE: Partial<Record<Face, string>> = {
+  happy: '😊', joy: '😄', excited: '🤩', sad: '😢', surprised: '😮', curious: '🧐', thinking: '🤔', waiting: '⏳',
+  love: '😍', sleepy: '🥱', sleep: '😴', confused: '😵‍💫', angry: '😠', worried: '😟', sing: '🎵'
+};

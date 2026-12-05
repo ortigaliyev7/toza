@@ -425,6 +425,7 @@ export function startTozaBackup() {
     try { startNet(); } catch{ /* aloqa yordamchilari muhim emas */ }
     import('./mascot').then((m) => m.startMascot({store, backupOn: isEnabled})).catch((): void => undefined);     // Tozachi — jonli hamroh
     try { startFastOpen(); } catch{ /* oldindan yuklash muhim emas: chat odatdagidek ochiladi */ }
+    import('./qulay').then((m) => m.startQulay()).catch((): void => undefined);     // tez ochilish, sust internet, batareya, bir qo'l, fon, vidjet
     import('./biz').then((m) => m.startBiz()).catch((): void => undefined);     // Sharpa (Business) orqali Toza yopiq paytda ushlanganlar
   });
   // ishchi qayta ishga tushgan bo'lishi mumkin: har safar sahifaga qaytganda holatni qayta yuboramiz.

@@ -1,7 +1,7 @@
 // Sinov sahifasi: Toza'ning haqiqiy kodi (overlay/src/lib/toza) + tweb o'rnida juda kichik soxta chat.
 // tweb'ning ChatRecording'i qiladigan ishni takrorlaydi: mikrofonni oladi va tozaRecStart(source) / tozaRecStop() ni chaqiradi
 // (patches/0007 dagi joylar). Sinovlar `window.__tz` orqali boshqaradi va natijani o'qiydi.
-import {tozaRecStart, tozaRecStop, startDictation, liveNeedsModel} from '../../../overlay/src/lib/toza/dict';
+import {tozaRecStart, tozaRecStop, startDictation, liveNeedsModel, liveAvailable} from '../../../overlay/src/lib/toza/dict';
 import {startHoldRecord} from '../../../overlay/src/lib/toza/holdrec';
 import {startCallBoost} from '../../../overlay/src/lib/toza/calls';
 import {tozaTranscribe} from '../../../overlay/src/lib/toza/stt';
@@ -134,6 +134,7 @@ function startCall(net: Net = {rtt: 0.06, kbps: 2500}) {
   log, input, voiceBlob, incomingVoice, startCall,
   liveNeedsModel,
   tozaTranslateLocal, localTranslateSupported, // patches/0008: Telegram tarjima qilmasa, translatableMessage.ts shuni chaqiradi
+  liveAvailable,
   ready: true
 };
 startDictation();

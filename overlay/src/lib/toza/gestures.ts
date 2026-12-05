@@ -80,7 +80,8 @@ async function archive(row: HTMLElement) {
 }
 async function remove(row: HTMLElement) {
   const id = peerOf(row);
-  closeRow(row);
+  closeRow(row, false);
+  try { (await import('./fx')).rememberRow(row); } catch{ /* animatsiya muhim emas */ }
   if(!id) return;
   try { const m: any = await import('@components/popups/deleteDialog'); await m.default(+id); } catch{ /* oyna ochilmadi */ }
 }
