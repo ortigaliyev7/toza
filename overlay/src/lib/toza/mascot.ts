@@ -267,7 +267,7 @@ class Companion {
   level() {
     let weak = false;
     try { weak = document.documentElement.classList.contains('tz-m-lite'); } catch{ /* yo'q */ }
-    const reduced = matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('tz-m-off');
+    const reduced = matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('tz-m-off') || document.documentElement.classList.contains('tz-saver');   // batareya tejash: Tozachi qimirlamaydi
     return motionLevel({reduced, pref: mascotPrefs().behavior.motion, weak});
   }
   visible() {

@@ -26,9 +26,10 @@ import type {DsPrefs} from './ds';
 import {profileDesignView} from './design';
 import {sttSummary} from './stt-ui';
 import type {AnimPrefs, AnimSpeed, AnimStyle} from './anim';
-import {accMuted, accounts, currentRoute, install, installState, netMode, probeAll, routeLabel, setAccMuted, setNetMode, setSlow, setSlowAuto, slowAuto, slowOn, switchTo} from './net';
+import {accMuted, accounts, currentRoute, install, installState, netMode, probeAll, routeLabel, setAccMuted, setNetMode, switchTo} from './net';
 import {setTurnConf, turnConf, validTurnUrl} from './call-net';
 import {BackupError, backupKey, packBackup, unpackBackup} from './net-core';
+import {qulayRows} from './qulay-ui';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string)[]) => {
   const el = document.createElement(tag);
@@ -89,7 +90,7 @@ const animSummary = () => {
 const dsSummary = () => {
   const p = dsPrefs();
   if(!p.on) return 'O\'chiq: Telegram\'ning asl ko\'rinishi';
-  return [p.accent === 'ios' ? 'iOS ko\'k' : 'Mavzu rangi', ({full: 'to\'liq effektlar', lite: 'yengil rejim', off: 'harakatsiz'} as Record<string, string>)[currentTier()]].join(' · ');
+  return [p.accent === 'ios' ? 'iOS ko\'k' : p.accent === 'custom' ? 'Shaxsiy mavzu' : 'Mavzu rangi', ({full: 'to\'liq effektlar', lite: 'yengil rejim', off: 'harakatsiz'} as Record<string, string>)[currentTier()]].join(' · ');
 };
 const scriptSummary = () => {
   const n: Record<Script, string> = {off: '', lat: 'lotinda', cyr: 'kirillda'};
@@ -164,6 +165,7 @@ export function openTozaSettings() {
         nav('news', 'Yangiliklar', 'Kanallar postlari bitta lentada va «Siz uchun» tavsiyalari', () => { close(); import('./feed').then((m) => m.openFeed()); }),
         nav('contacts', 'Kontaktlarni tozalash', 'Uzoq kirmagan, o\'chirilgan akkaunt, chat yo\'q…', () => { close(); import('./contacts').then((m) => m.openContactsCleaner(() => openTozaSettings())); }),
         nav('users', 'Kanal va guruhlarni tozalash', 'Uzoq ochilmagan, o\'qilmagan, jim qolgan…', () => { close(); import('./chats-clean').then((m) => m.openChatsCleaner(() => openTozaSettings())); })),
+      sec('Tezlik va qulaylik', ...qulayRows({h, sub, note, row, btn, check, choice, nav, sec})),
       sec('Ko\'rish',
         nav('eye', 'Ko\'z asrash', eyeSummary(), () => viewEyeCare()),
         nav('play', 'Video pleyer', 'Imo-ishoralar, yorqinlik, davom ettirish', () => viewPlayer()),
@@ -175,8 +177,7 @@ export function openTozaSettings() {
         nav('shield', 'Toza ko\'prigi (proksi)', ({auto: 'Avtomatik', bridge: 'Doim yoqilgan', direct: 'O\'chiq'} as Record<string, string>)[netMode()] + ' · hozir: ' + routeLabel(), () => viewNet()),
         check('Video sifatini o\'zi pasaytirish', 'Aloqa zaiflashsa videongiz o\'lchami va tezligi kamayadi, shunda qotish kamayadi.', () => featureOn('calladapt'), (v) => setFeature('calladapt', v), 'tune'),
         check('Video qotsa ovozga o\'tish', 'Aloqa juda zaif bo\'lsa yoki video qotib qolsa kamerangiz o\'chadi, qo\'ng\'iroq uzilmaydi. Aloqa tiklansa qaytarishni taklif qiladi.', () => featureOn('callaudio'), (v) => setFeature('callaudio', v), 'phone'),
-        check('Aloqa sifati ko\'rsatkichi', 'Qo\'ng\'iroq oynasida: «Aloqa: Yaxshi · 80 ms».', () => featureOn('callinfo'), (v) => setFeature('callinfo', v), 'signal'),
-        nav('download', 'Sekin internet rejimi', slowOn() ? 'Yoqilgan' : slowAuto() ? 'Internet sekinlashsa o\'zi yoqiladi' : 'O\'chiq', () => viewSlow())),
+        check('Aloqa sifati ko\'rsatkichi', 'Qo\'ng\'iroq oynasida: «Aloqa: Yaxshi · 80 ms».', () => featureOn('callinfo'), (v) => setFeature('callinfo', v), 'signal')),
       sec('Ilova va akkauntlar',
         nav('install', 'Ilova sifatida o\'rnatish', ({installed: 'O\'rnatilgan', prompt: 'Telefonda alohida ikonka', ios: 'Safari: Ulashish → Bosh ekranga', frame: 'Brauzerda ochib o\'rnatiladi', manual: 'Telefonda alohida ikonka'} as Record<string, string>)[installState()], () => viewInstall()),
         nav('users', 'Akkauntlar', 'Tez almashtirish va har biriga bildirishnoma', () => viewAccounts()),
@@ -309,7 +310,7 @@ export function openTozaSettings() {
     sub('Premium dizayn',
       check('Premium dizayn', 'iOS uslubidagi ranglar, Inter/SF shrift, shisha panellar va yagona animatsiya tizimi. O\'chirsangiz Telegram\'ning asl ko\'rinishi qaytadi.', () => dsPrefs().on, (v) => set({on: v}), 'palette'),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Aksent rang'),
-        choice<DsPrefs['accent']>([['ios', 'iOS ko\'k'], ['theme', 'Mavzu rangi']], () => dsPrefs().accent, (v) => set({accent: v})),
+        choice<DsPrefs['accent']>([['ios', 'iOS ko\'k'], ['theme', 'Mavzu rangi'], ...(dsPrefs().custom ? [['custom', 'Shaxsiy']] as [DsPrefs['accent'], string][] : [])], () => dsPrefs().accent, (v) => set({accent: v})),
         check('Yumshoq fon ranglari', 'Kunduzi yumshoq kulrang, tunda sof qora emas, chuqur grafit. O\'zingiz rangli mavzu tanlagan bo\'lsangiz, uning foni saqlanadi.', () => dsPrefs().surfaces, (v) => set({surfaces: v}), 'moon')),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Shisha effekti (blur)'),
         choice<DsPrefs['glass']>([['auto', 'Avto'], ['on', 'Yoqilgan'], ['off', 'O\'chiq']], () => dsPrefs().glass, (v) => set({glass: v})),
@@ -417,14 +418,6 @@ export function openTozaSettings() {
           setTurnConf({url: url.value.trim(), user: user.value.trim(), pass: pass.value});
           msg.replaceChildren(note(url.value.trim() ? 'Saqlandi: keyingi qo\'ng\'iroqdan ishlaydi.' : 'O\'chirildi.', '#2a9d4b'));
         }, true)), msg));
-  }
-
-  function viewSlow() {
-    sub('Sekin internet rejimi',
-      note('Rasm, video va fayllar o\'zi yuklanmaydi (bosganda yuklanadi), stiker va animatsiyalar to\'xtaydi. Chatlar tezroq ochiladi, internet kam sarflanadi. O\'chirganda oldingi sozlamalaringiz qaytadi.'),
-      h('div', {className: 'tz-sec'},
-        check('Sekin internet rejimi', '', slowOn, (v) => setSlow(v), 'download'),
-        check('Internet sekinlashsa o\'zi yoqish', 'Telefon «internet sekin» yoki «trafikni tejash» desa yoqiladi, tezlashsa o\'zi o\'chadi.', slowAuto, setSlowAuto, 'signal')));
   }
 
   function viewInstall() {
