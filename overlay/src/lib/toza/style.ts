@@ -142,8 +142,9 @@ position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align
 .tz-tabbar-on #new-menu{bottom:calc(84px + env(safe-area-inset-bottom,0px))!important}
 .tz-tabbar-on .item-main{position:relative}
 }
-.tz-tabbar-btn{flex:1;border:0;background:none;border-radius:27px;color:var(--primary-text-color,#000);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 12px var(--font-regular,system-ui,sans-serif);cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tz-tabbar-btn{flex:1;border:0;background:none;border-radius:27px;color:var(--primary-text-color,#000);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11.5px var(--font-regular,system-ui,sans-serif);cursor:pointer;padding:0;min-width:0;letter-spacing:-.1px;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tz-tabbar-btn.on{background:color-mix(in srgb,var(--primary-color,#3390ec) 16%,transparent);color:var(--primary-color,#3390ec)}
+.tz-tabbar-btn>span:last-child{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tz-tabbar-ic{position:relative;display:grid;place-items:center;width:28px;height:26px}
 .tz-tabbar-ic .avatar{width:26px!important;height:26px!important;--size:26px;font-size:11px}
 .tz-tabbar-badge{position:absolute;top:-6px;inset-inline-start:14px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--primary-color,#3390ec);color:#fff;font-size:11px;line-height:18px;text-align:center;box-sizing:border-box}
@@ -178,6 +179,7 @@ position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align
 .tz-acc .avatar{width:40px!important;height:40px!important;--size:40px;font-size:15px}
 .tz-acc-item.on .avatar{box-shadow:0 0 0 2px var(--surface-color,#fff),0 0 0 4px var(--primary-color)}
 .tz-mp-avph{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--primary-color);color:#fff}
+.tz-tabbar-ic .tz-mp-avph{width:26px;height:26px;font-size:12px}
 .tz-an-demo{display:flex;gap:8px;align-items:flex-end;padding:10px 0}
 .tz-an-demo .bubble-content-wrapper{background:var(--message-background-color,var(--surface-color,#fff));border:1px solid var(--border-color,rgba(127,127,127,.25));border-radius:14px 14px 14px 4px;padding:8px 12px}
 .video-recording-stage--playing .tz-flip{display:none}
