@@ -28,6 +28,7 @@ import {sttSummary} from './stt-ui';
 import type {AnimPrefs, AnimSpeed, AnimStyle} from './anim';
 import {accMuted, accounts, currentRoute, install, installState, netMode, probeAll, routeLabel, setAccMuted, setNetMode, setSlow, setSlowAuto, slowAuto, slowOn, switchTo} from './net';
 import {setTurnConf, turnConf, validTurnUrl} from './call-net';
+import {mascotPrefs, setMascotPrefs} from './mascot';
 import {BackupError, backupKey, packBackup, unpackBackup} from './net-core';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string)[]) => {
@@ -169,7 +170,8 @@ export function openTozaSettings() {
         nav('play', 'Video pleyer', 'Imo-ishoralar, yorqinlik, davom ettirish', () => viewPlayer()),
         nav('palette', 'Premium dizayn', dsSummary(), () => viewDs()),
         nav('spark', 'Animatsiyalar', animSummary(), () => viewAnim()),
-        nav('spark', 'Tozachi', 'Jonli hamroh: ko\'rinishi, xarakteri, sinxronizatsiya', () => { import('./mascot-ui').then((m) => sub('Tozachi', m.mascotSettingsView())); }),
+        check('Tozachini ko\'rsatish', 'Ekrandagi jonli hamroh. Bir bosishda yoqiladi yoki o\'chadi.', () => mascotPrefs().behavior.on && !(mascotPrefs().behavior.hiddenUntil > Date.now()), (v) => setMascotPrefs({behavior: {on: v, hiddenUntil: 0}}), 'spark'),
+        nav('spark', 'Tozachini sozlash', 'Ko\'rinishi, ismi, o\'z rasmingiz, mehmonga borish', () => { import('./mascot-ui').then((m) => sub('Tozachi', m.mascotSettingsView())); }),
         nav('palette', 'Profil dizayni', 'Ism rangi va profil rangi', () => viewDesign())),
       sec('Aloqa va qo\'ng\'iroqlar',
         nav('shield', 'Toza ko\'prigi (proksi)', ({auto: 'Avtomatik', bridge: 'Doim yoqilgan', direct: 'O\'chiq'} as Record<string, string>)[netMode()] + ' · hozir: ' + routeLabel(), () => viewNet()),

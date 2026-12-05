@@ -258,6 +258,14 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc-has-img~.tzc-p,.tzc-has-img .tzc-p{transform-origin:100px 40px}
 .tzc-name{width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-color,#dfe1e5);background:var(--surface-color,#fff);color:inherit;font:500 15px var(--font-regular,system-ui)}
 .tzc-imgbox{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* qisqa xabar (yashirildi / o'chirildi + Qaytarish) */
+.tzc-toast{position:fixed;z-index:1001;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);max-width:420px;margin:0 auto;display:flex;align-items:center;gap:10px;
+  padding:12px 12px 12px 16px;border-radius:16px;background:#1F2328;color:#fff;font:500 14px/1.35 var(--font-regular,system-ui);box-shadow:0 8px 28px rgba(0,0,0,.25);
+  opacity:0;transform:translateY(12px);transition:opacity .2s cubic-bezier(.23,1,.32,1),transform .3s cubic-bezier(.23,1,.32,1)}
+.tzc-toast.on{opacity:1;transform:none}
+.tzc-toast span{flex:1}
+.tzc-toast button{border:0;background:none;color:#5EEAD4;font:700 14px var(--font-regular,system-ui);padding:6px 4px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.tzc-toast{transform:none}}
 /* sozlamalar: tayyor Tozachilar va «Ko'proq sozlash» */
 .tzc-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .tzc-preset{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border:2px solid transparent;border-radius:16px;
