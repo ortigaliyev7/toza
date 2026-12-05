@@ -87,7 +87,7 @@ test('pastki panel: suzuvchi indikator faol bo\'limda, tugmalar barmoqqa yetarli
   expect(r.dx).toBeLessThan(2);
   expect(r.dw).toBeLessThan(2);
   expect(r.minH).toBeGreaterThanOrEqual(44);
-  // alohida «Kontaktlar» bo'limi yo'q (egasi so'radi): Chatlar · Yangiliklar (#42) · Sozlamalar · Profil
+  // alohida «Kontaktlar» bo'limi yo'q (egasi so'radi): Chatlar · Yangiliklar · Sozlamalar · Profil
   await expect(ds.locator('.tz-tabbar-btn')).toHaveText([/Chatlar$/, 'Yangiliklar', 'Sozlamalar', /Profil$/]);
 });
 

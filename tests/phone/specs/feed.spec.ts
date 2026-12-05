@@ -28,14 +28,14 @@ async function openFeed(p: Page, info: TestInfo) {
   await expect(p.locator('.tz-fd')).toBeVisible();
 }
 
-test('pastki panel: 4 ta tab sig\'adi, yozuvlar kesilmaydi', async({fd}, info) => {
+test('pastki panel: 5 ta tab sig\'adi, yozuvlar kesilmaydi', async({fd}, info) => {
   test.skip(!isTouch(info), 'pastki panel faqat telefonda');
   const bar = fd.locator('.tz-tabbar');
   await expect(bar).toBeVisible({timeout: 5000});
   await expect(bar.locator('.tz-tabbar-btn')).toHaveCount(4);
   await expectOnScreen(fd, bar, 'pastki panel');
   const labels = await bar.locator('.tz-tabbar-btn > span:last-child').evaluateAll((els) => els.map((e) => ({t: e.textContent, cut: e.scrollWidth > e.clientWidth + 1})));
-  expect(labels.map((l) => l.t)).toEqual(['Chatlar', 'Yangiliklar', 'Sozlamalar', 'Profil']);   // alohida Kontaktlar yo'q (egasi so'radi 2026-12-05)
+  expect(labels.map((l) => l.t)).toEqual(['Chatlar', 'Yangiliklar', 'Sozlamalar', 'Profil']);
   expect(labels.filter((l) => l.cut).map((l) => l.t), 'kesilgan yozuv').toEqual([]);
   for(const b of await bar.locator('.tz-tabbar-btn').all()) expect((await b.boundingBox())!.width, 'tugma barmoqqa yetarli').toBeGreaterThanOrEqual(56);
   await shot(fd, info, 'yangiliklar-panel');

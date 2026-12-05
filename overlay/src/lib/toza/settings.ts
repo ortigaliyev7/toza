@@ -181,7 +181,7 @@ export function openTozaSettings() {
         nav('users', 'Akkauntlar', 'Tez almashtirish va har biriga bildirishnoma', () => viewAccounts()),
         nav('save', 'Sozlamalar zaxira nusxasi', 'Faylga saqlash va boshqa qurilmada tiklash', () => viewBackupFile())),
       sec('Qo\'shimchalarni yoqish/o\'chirish',
-        check('Pastki panel (telefon)', 'Chatlar · Yangiliklar · Kontaktlar · Sozlamalar · Profil. «Profil»ni bosib tursangiz — akkauntlar.', () => featureOn('tabbar'), (v) => setFeature('tabbar', v), 'contact'),
+        check('Pastki panel (telefon)', 'Chatlar · Yangiliklar · Sozlamalar · Profil. «Profil»ni bosib tursangiz — akkauntlar.', () => featureOn('tabbar'), (v) => setFeature('tabbar', v), 'contact'),
         check('Video pleyer qo\'shimchalari', 'O\'chirsangiz Telegram\'ning oddiy pleyeri qoladi.', () => featureOn('player'), (v) => setFeature('player', v), 'play'),
         check('Toifa bo\'yicha belgilash', 'Bosib turib belgilaganda chiqadigan «O\'qilmagan», «Kanallar»… qatori.', () => featureOn('selbar'), (v) => setFeature('selbar', v), 'check'),
         check('Chatlarni tez ochish', 'Ro\'yxatdagi tepadagi chatlar va barmoq tekkan chat oldindan yuklanadi: bosganda darrov ochiladi. Trafik tejash rejimida faqat bosilgan chat.', () => featureOn('fastopen'), (v) => setFeature('fastopen', v), 'flash'),

@@ -1,5 +1,5 @@
 // Telefondagi Telegram ko'rinishi (faqat tor ekranda, chatlar ro'yxati sahifasida):
-//  - pastki panel: Chatlar · Yangiliklar · Sozlamalar · Profil (Chatlar ustida o'qilmaganlar soni; alohida Kontaktlar yo'q, egasi so'radi 2026-12-05);
+//  - pastki panel: Chatlar · Yangiliklar · Sozlamalar · Profil (kontaktlar Sozlamalar/menyuda bor, egasi alohida bo'lim so'ramadi 2026-12-05) (Chatlar ustida o'qilmaganlar soni);
 //  - «Profil» — rangli muqovali o'z profil sahifasi (Rasm belgilash, Tahrirlash, Sozlamalar; ⋮ menyu);
 //  - «Profil»ni bosib turish — akkauntlar ro'yxati va «Hisob qo'shish».
 // tweb'ning o'z oynalari (sozlamalar, kontaktlar, profilni tahrirlash) ochiladi, Toza faqat yo'l ko'rsatadi.
@@ -48,7 +48,6 @@ function avatar(peerId: any, size: number, accountNumber?: number): HTMLElement 
 // ---------------------------------------------------------------- profil sahifasi
 let page: HTMLElement | null = null;
 function closeProfile() { page?.remove(); page = null; setActive(feedOpen() ? 'feed' : 'chats'); }
-const markTab = (t: string) => setActive(t);
 /** Faol bo'limni belgilaydi va suzuvchi indikatorni (dizayn tizimida) unga suradi. */
 function setActive(t: string) {
   bar?.querySelectorAll('[data-t]').forEach((b) => b.classList.toggle('on', (b as HTMLElement).dataset.t === t));
@@ -217,8 +216,8 @@ function mountBar() {
   tab('feed', icon('news', 24), 'Yangiliklar', () => {
     if(feedOpen()) return;
     closeProfile();
-    openFeed({host, onClose: () => markTab(page ? 'profile' : 'chats')});
-    markTab('feed');
+    openFeed({host, onClose: () => setActive(page ? 'profile' : 'chats')});
+    setActive('feed');
   });
   tab('settings', icon('gear', 24), 'Sozlamalar', () => openTab('AppSettingsTab'));
   const me = h('span', 'tz-tabbar-ic');

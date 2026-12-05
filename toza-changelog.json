@@ -2,12 +2,14 @@
   {
     "date": "2026-12-05",
     "items": [
-      "💨 Yangi animatsiyalar: o'chirilgan xabar yoki chat chang bo'lib sochilib ketadi; ovozli xabar yuborilganda tugmadan to'lqin chiqib, ovoz kapsulasi chat tomon uchadi; yozuvni bekor qilsangiz mikrofon sakrab savatchaga tushadi."
+      "💨 Yangi animatsiyalar: o'chirilgan xabar yoki chat chang bo'lib sochilib ketadi; ovozli xabar yuborilganda tugmadan to'lqin chiqib, ovoz kapsulasi chat tomon uchadi; yozuvni bekor qilsangiz mikrofon sakrab savatchaga tushadi.",
+      "⚡ Chatlar tezroq ochiladi: ro'yxatdagi tepadagi chatlar oldindan yuklanadi va bosganda serverni kutmasdan darrov chiqadi; kompyuterda sichqoncha chat ustiga kelishi bilan yuklana boshlaydi. Saqlangan xabarlar ko'p bo'lsa ham chat ochilganda Toza endi faqat shu chatni o'qiydi (oldin butun arxivni 3 marta). O'chirish: Toza sozlamalari → «Chatlarni tez ochish»."
     ]
   },
   {
     "date": "2026-12-04",
     "items": [
+      "📰 «Yangiliklar» lentasi (bepul): obuna kanallaringizning yangi postlari bitta lentada, «Siz uchun» bo'limida esa o'xshash kanal tavsiyalari. Telefonda pastki paneldagi «Yangiliklar» tabi, kompyuterda Toza sozlamalari → Vositalar → Yangiliklar.",
       "✨ Premium dizayn: iOS ko'k rang, tunda sof qora emas grafit fon, Inter/SF shrift, shisha (blur) panellar va butun ilovada yagona silliq animatsiyalar. Chatni chapga surib arxivlash yoki o'chirish, ro'yxatni pastga tortib yangilash, ulanish holati tepada kichik panelda, yengil tebranish. Toza sozlamalari → Ko'rish → «Premium dizayn» (o'chirsangiz asl ko'rinish qaytadi). Kuchsiz telefonda va «Harakatni kamaytirish» yoqilganda effektlar o'zi yengillashadi."
     ]
   },
