@@ -44,6 +44,8 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix '.sinov'          // sinov APK: Play'dagi uz.toza.app bilan to'qnashmaydi
+            // Sinov APK doimiy kalit bilan (GitHub secret) imzolanadi: har yangi APK eskisi ustidan yangilanadi
+            if (System.getenv('TOZA_KEYSTORE_FILE')) signingConfig signingConfigs.release
         }
         release {
             minifyEnabled false

@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write   # «sinov» pre-release'ga APK yuklash (egasi so'radi 2026-12-05: zipsiz to'g'ridan-to'g'ri havola)
 
 jobs:
   sinov:
@@ -42,12 +42,25 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v5
-      - name: APK yig'ish (debug imzo)
+      - name: Imzo kaliti (har safar bir xil: yangi APK eskisi ustidan o'rnatiladi)
+        env:
+          KS: ${{ secrets.TOZA_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "TOZA_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::TOZA_KEYSTORE_BASE64 yo'q: debug kalit, har safar o'chirib o'rnatish kerak bo'ladi"
+          fi
+      - name: APK yig'ish
         working-directory: android
         env:
           TOZA_HOST: ${{ steps.host.outputs.host }}
           TOZA_VERSION_CODE: ${{ github.run_number }}
           TOZA_VERSION_NAME: sinov-${{ github.run_number }}
+          TOZA_KEYSTORE_PASSWORD: ${{ secrets.TOZA_KEYSTORE_PASSWORD }}
+          TOZA_KEY_ALIAS: ${{ secrets.TOZA_KEY_ALIAS }}
+          TOZA_KEY_PASSWORD: ${{ secrets.TOZA_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
@@ -57,3 +70,11 @@ jobs:
           name: toza-sinov-apk
           path: toza-sinov.apk
           if-no-files-found: error
+      - name: «sinov» pre-release (telefonda to'g'ridan-to'g'ri .apk havolasi)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete sinov --yes --cleanup-tag 2>/dev/null || true
+          gh release create sinov toza-sinov.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Toza Sinov (birlashtirilmagan PR'lar)" \
+            --notes "Faqat sinov uchun: https://${{ steps.host.outputs.host }} saytini ochadi. Play'dagi Toza bilan yonma-yon o'rnatiladi."
