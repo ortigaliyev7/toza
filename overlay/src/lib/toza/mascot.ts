@@ -830,7 +830,7 @@ class Companion {
   private bindActor() {
     let pressT = 0, long = false;
     const a = this.mineActor;
-    a.addEventListener('pointerdown', () => { long = false; pressT = window.setTimeout(() => { long = true; hideFor(60); }, 650); });
+    a.addEventListener('pointerdown', () => { long = false; pressT = window.setTimeout(() => { long = true; hideFor(60); toast('Tozachi 1 soatga yashirildi.', 'Qaytarish', () => hideFor(0)); }, 650); });
     const cancel = () => clearTimeout(pressT);
     a.addEventListener('pointerup', cancel); a.addEventListener('pointerleave', cancel); a.addEventListener('pointercancel', cancel);
     a.addEventListener('click', () => { if(long) return; this.emit('tap'); this.openSheet(); });
@@ -871,12 +871,14 @@ class Companion {
     const stickBtn = h('button', '', 'Stikerlar') as HTMLButtonElement;
     stickBtn.onclick = () => { close(); import('./mascot-ui').then((m) => m.openMascotSettings('stickers')); };
     const hideBtn = h('button', '', '1 soat yashirish') as HTMLButtonElement;
-    hideBtn.onclick = () => { close(); hideFor(60); };
+    hideBtn.onclick = () => { close(); hideFor(60); toast('Tozachi 1 soatga yashirildi.', 'Qaytarish', () => hideFor(0)); };
+    const offBtn = h('button', '', 'O\'chirish') as HTMLButtonElement;
+    offBtn.onclick = () => { close(); setMascotPrefs({behavior: {on: false}}); toast('Tozachi o\'chirildi. Yoqish: Toza sozlamalari → «Tozachini ko\'rsatish».', 'Qaytarish', () => setMascotPrefs({behavior: {on: true, hiddenUntil: 0}})); };
     const canVisit = pri && this.canSend(peerId);
     const visitSec = canVisit ? [h('h4', '', `${mascotPrefs().behavior.name} mehmonga borsin`),
       h('div', 'tzc-note', 'Tozachingiz ekraningizdan chiqib, suhbatdosh telefoniga o\'tadi va tanlangan gapni aytib qaytadi (suhbatdoshda Toza ochiq bo\'lsa).'),
       h('div', 'tzc-grid', ...VISIT_LINES.map(([ic, tx], i) => chip(ic, tx, () => this.visit(i))))] : [];
-    sheet.append(h('div', 'tzc-title', `${mascotPrefs().behavior.name}`), ...visitSec, h('h4', '', 'Birgalikda'), h('div', 'tzc-note', note), together, h('h4', '', 'Hissiyot'), keepRow, emo, h('div', 'tzc-row', settingsBtn, stickBtn, hideBtn));
+    sheet.append(h('div', 'tzc-title', `${mascotPrefs().behavior.name}`), ...visitSec, h('h4', '', 'Birgalikda'), h('div', 'tzc-note', note), together, h('h4', '', 'Hissiyot'), keepRow, emo, h('div', 'tzc-row', settingsBtn, stickBtn, hideBtn, offBtn));
     back.append(sheet);
     document.body.append(back);
     requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('on')));
@@ -921,7 +923,17 @@ export function syncBlockedReason(): string {
 }
 
 // ---------------------------------------------------------------- yashirish va boshqa qurilmaga ko'chirish
-export function hideFor(minutes: number) { setMascotPrefs({behavior: {hiddenUntil: minutes ? now() + minutes * 60_000 : 0}}); setTimeout(() => companion?.place(true), minutes * 60_000 + 500); }
+/** Pastda qisqa xabar, «Qaytarish» tugmasi bilan (5 soniya). */
+export function toast(text: string, action = '', fn?: () => void) {
+  document.querySelector('.tzc-toast')?.remove();
+  const t = h('div', 'tzc-toast', h('span', '', text));
+  t.setAttribute('role', 'status');
+  if(action && fn) { const b = h('button', '', action) as HTMLButtonElement; b.type = 'button'; b.onclick = () => { fn(); t.remove(); }; t.append(b); }
+  document.body.append(t);
+  requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('on')));
+  setTimeout(() => { t.classList.remove('on'); setTimeout(() => t.remove(), 250); }, 5000);
+}
+export function hideFor(minutes: number) { setMascotPrefs({behavior: minutes ? {hiddenUntil: now() + minutes * 60_000} : {hiddenUntil: 0, on: true}}); setTimeout(() => companion?.place(true), minutes * 60_000 + 500); }
 
 /** Ko'rinish sozlamalari Toza zaxirasiga (shifrlangan, serverda, tiklash kodi bilan) yoziladi: yangi qurilmada zaxira tiklansa Tozachi ham qaytadi.
  *  Zaxira ombori hooks.ts dan beriladi (bu modul tweb'ning og'ir qismlarini o'zi yuklamaydi). */

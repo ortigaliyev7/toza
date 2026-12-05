@@ -478,3 +478,23 @@ test('ikki foydalanuvchi: Tozachi mehmonga boradi — A ekranidan chiqib, B tele
   await expect(a.locator('.tzc-say')).toContainText('Yetkazdim', {timeout: 6000});
   for(const x of [A, B]) { expect(x.errors).toEqual([]); await x.ctx.close(); }
 });
+
+test('oson o\'chirish/yoqish: paneldan «O\'chirish», uzoq bosib yashirish, «Qaytarish» bilan darrov qaytadi', async({tz: p}, info) => {
+  await stateIs(p, 'idle');
+  await p.locator('.tzc-actor').first().click();
+  await p.locator('.tzc-sheet.on button', {hasText: 'O\'chirish'}).click();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(true);
+  expect((await tz(p, 'prefs')).behavior.on).toBe(false);
+  await expect(p.locator('.tzc-toast.on')).toContainText('o\'chirildi');
+  await shot(p, info, 'tozachi-ochirildi');
+  await p.locator('.tzc-toast button', {hasText: 'Qaytarish'}).click();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(false);
+  // uzoq bosish → 1 soatga yashiriladi, «Qaytarish» bilan qaytadi
+  const box = (await p.locator('.tzc-actor').first().boundingBox())!;
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(true);
+  await expect(p.locator('.tzc-toast.on')).toContainText('1 soatga');
+  await p.locator('.tzc-toast button', {hasText: 'Qaytarish'}).click();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(false);
+});
