@@ -13,8 +13,14 @@ export const PKG = 'uz.toza.app';
 /** Veb-saytda ham qoidalar rejimi. Egasining qarori (2026-11-28): faqat Play ilovasida, saytda ko'rinmas rejim qoladi. */
 export const STRICT_WEB = false;
 
+/** Sinov sayti (toza-sinov, sinov APK shuni ochadi): egasi sinovda saytdagi hamma imkoniyatlarni ko'rmoqchi (2026-12-05),
+ *  shuning uchun u yerda Play ilovasi deb hisoblanmaydi va qoidalar rejimi yo'q (Play'dagi ilova o'zgarmaydi). */
+const SINOV_HOST = /(^|\.)toza-sinov[.-]/;
+const isSinov = () => { try { return SINOV_HOST.test(location.hostname); } catch{ return false; } };
+
 /** Google Play ilovasi ichida ochilganmi. */
 export function isPlayApp(): boolean {
+  if(isSinov()) return false;
   try {
     if(/[?&]tz_app=play\b/.test(location.search) || document.referrer.startsWith('android-app://')) sessionStorage.setItem(SS_PLAY, '1');
     return sessionStorage.getItem(SS_PLAY) === '1';
@@ -23,6 +29,7 @@ export function isPlayApp(): boolean {
 
 /** Qoidalar rejimi: ko'rinmas rejim va bir martalik media o'chiq. */
 export function isStrict(): boolean {
+  if(isSinov()) return false;
   if(STRICT_WEB || isPlayApp()) return true;
   try { return localStorage.getItem(LS_STRICT) === '1'; } catch{ return false; }
 }

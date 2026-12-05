@@ -1,5 +1,5 @@
 // Telefondagi Telegram ko'rinishi (faqat tor ekranda, chatlar ro'yxati sahifasida):
-//  - pastki panel: Chatlar · Yangiliklar · Kontaktlar · Sozlamalar · Profil (Chatlar ustida o'qilmaganlar soni);
+//  - pastki panel: Chatlar · Yangiliklar · Sozlamalar · Profil (Chatlar ustida o'qilmaganlar soni; alohida Kontaktlar yo'q, egasi so'radi 2026-12-05);
 //  - «Profil» — rangli muqovali o'z profil sahifasi (Rasm belgilash, Tahrirlash, Sozlamalar; ⋮ menyu);
 //  - «Profil»ni bosib turish — akkauntlar ro'yxati va «Hisob qo'shish».
 // tweb'ning o'z oynalari (sozlamalar, kontaktlar, profilni tahrirlash) ochiladi, Toza faqat yo'l ko'rsatadi.
@@ -220,7 +220,6 @@ function mountBar() {
     openFeed({host, onClose: () => markTab(page ? 'profile' : 'chats')});
     markTab('feed');
   });
-  tab('contacts', icon('contact', 24), 'Kontaktlar', () => openTab('AppContactsTab'));
   tab('settings', icon('gear', 24), 'Sozlamalar', () => openTab('AppSettingsTab'));
   const me = h('span', 'tz-tabbar-ic');
   me.append(avatar(rootScope.myId, 26));
