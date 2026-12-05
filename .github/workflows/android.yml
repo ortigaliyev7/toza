@@ -17,7 +17,7 @@ on:
     paths: ["android/**", ".github/workflows/android.yml"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -46,7 +46,7 @@ jobs:
         env:
           TOZA_HOST: ${{ vars.TOZA_HOST }}
           TOZA_VERSION_CODE: ${{ github.run_number }}
-          TOZA_VERSION_NAME: ${{ inputs.version_name || '1.0.0' }}
+          TOZA_VERSION_NAME: ${{ inputs.version_name || '1.0.10' }}
           TOZA_KEYSTORE_PASSWORD: ${{ secrets.TOZA_KEYSTORE_PASSWORD }}
           TOZA_KEY_ALIAS: ${{ secrets.TOZA_KEY_ALIAS }}
           TOZA_KEY_PASSWORD: ${{ secrets.TOZA_KEY_PASSWORD }}
@@ -66,3 +66,13 @@ jobs:
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+      - name: .aab ni shu branch'ga qo'yish (brauzerdan Play Console'ga yuklash uchun)
+        if: github.event_name == 'push' && startsWith(github.ref_name, 'claude/play-aab') && env.TOZA_KEYSTORE_FILE != ''
+        working-directory: .
+        run: |
+          mkdir -p play-out
+          cp android/app/build/outputs/bundle/release/*.aab play-out/app-release.aab
+          git config user.name github-actions && git config user.email github-actions@users.noreply.github.com
+          git add -f play-out/app-release.aab
+          git commit -m "play-out: .aab (versionCode ${{ github.run_number }}) [skip ci]"
+          git push origin HEAD:${{ github.ref_name }}
