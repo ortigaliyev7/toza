@@ -184,6 +184,7 @@ export function openTozaSettings() {
         check('Pastki panel (telefon)', 'Chatlar · Yangiliklar · Sozlamalar · Profil. «Profil»ni bosib tursangiz — akkauntlar.', () => featureOn('tabbar'), (v) => setFeature('tabbar', v), 'contact'),
         check('Video pleyer qo\'shimchalari', 'O\'chirsangiz Telegram\'ning oddiy pleyeri qoladi.', () => featureOn('player'), (v) => setFeature('player', v), 'play'),
         check('Toifa bo\'yicha belgilash', 'Bosib turib belgilaganda chiqadigan «O\'qilmagan», «Kanallar»… qatori.', () => featureOn('selbar'), (v) => setFeature('selbar', v), 'check'),
+        check('Chatlarni tez ochish', 'Ro\'yxatdagi tepadagi chatlar va barmoq tekkan chat oldindan yuklanadi: bosganda darrov ochiladi. Trafik tejash rejimida faqat bosilgan chat.', () => featureOn('fastopen'), (v) => setFeature('fastopen', v), 'flash'),
         check('Bosib turib yozish', 'Telefonda: mikrofonni bosib turing — yoziladi, qo\'yib yuboring — yuboriladi, chapga suring — bekor, tepaga — qulflash. Qisqa bosish: ovoz ↔ dumaloq video.', () => featureOn('holdrec'), (v) => setFeature('holdrec', v), 'mic'),
         check('Dumaloq videoda kamera almashtirish', 'Yozayotganda old/orqa kamera tugmasi.', () => featureOn('roundcam'), (v) => setFeature('roundcam', v), 'flip'),
         h('div', {className: 'tz-hint'}, (isStrict() ? '' : 'Ko\'rinmas rejim, ') + 'Ko\'z asrash va lotin/kirill yuqoridagi o\'z bo\'limlarida o\'chiriladi.')),

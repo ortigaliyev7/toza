@@ -2,7 +2,7 @@ import rootScope from '@lib/rootScope';
 import appDownloadManager from '@lib/appDownloadManager';
 import choosePhotoSize from '@lib/appManagers/utils/photos/choosePhotoSize';
 import {Archive, docKind, MEDIA_LABEL, MEDIA_MAX_BYTES, Sync, VOICE_MAX_BYTES, isBlobKey, keyOf, TozaApiError, deriveKeys, generateRecoveryCode, normalizeCode, restoreInto} from './core';
-import type {Incoming, MediaKind, SyncStatus} from './core';
+import type {ArchivedMessage, Incoming, MediaKind, SyncStatus} from './core';
 import {IdbStore} from './idb';
 import {alertsOn, fmtDuration, notice, pushAlert, setAlertOpener} from './alerts';
 import {clearGhosts, injectEdits, injectGhosts} from './ghost';
@@ -15,6 +15,7 @@ import {startAutoUpdate} from './update';
 import {startEyeCare} from './eyecare';
 import {startPlayer} from './player';
 import {startOpenTracking} from './opened';
+import {startFastOpen} from './fastopen';
 import {startSelectionBar} from './selbar';
 import {startRoundCamera} from './roundcam';
 import {startHoldRecord} from './holdrec';
@@ -276,12 +277,21 @@ export async function flushNow(): Promise<number> {
 
 // ---- O'chirilgan xabarlarni chat tarixining o'z joyiga qaytarish (ko'lanka bloklar): chat o'zgarganda/yuklanganda va o'chirilgandan keyin
 let ghostTimer: number | undefined;
+/** Ochilgan chatning yozuvlari: butun arxiv (ovoz/rasm/video bo'laklari bilan o'nlab MB bo'lishi mumkin) emas, faqat shu chat.
+ *  Ko'lanka, tahrir tarixi va belgi bir vaqtda so'raydi — bitta o'qish bilan (qisqa muddat eslab qolinadi). */
+let peerCache: {peer: string; at: number; p: Promise<ArchivedMessage[]>} | null = null;
+function peerRecords(peer: string): Promise<ArchivedMessage[]> {
+  if(peerCache?.peer === peer && Date.now() - peerCache.at < 250) return peerCache.p;
+  const p = store.forPeer(peer).catch((): ArchivedMessage[] => []);
+  peerCache = {peer, at: Date.now(), p};
+  return p;
+}
 function scheduleGhosts(delay = 500) {
   clearTimeout(ghostTimer);
   ghostTimer = window.setTimeout(() => {
     // o'chirilgan va tahrirlangan xabarlarni chatda ko'rsatish — Toza obunasi (pullik) imkoniyati
     if(!watching() || !isPaid()) { clearGhosts(); return; }
-    const deps = {records: () => store.all(), voiceOf: (p: string, m: number) => archive.voiceOf(p, m), mediaOf: (p: string, m: number) => archive.mediaOf(p, m), enabled: chatEnabled};
+    const deps = {records: peerRecords, voiceOf: (p: string, m: number) => archive.voiceOf(p, m), mediaOf: (p: string, m: number) => archive.mediaOf(p, m), enabled: chatEnabled};
     injectGhosts(deps).then(() => injectEdits(deps));
   }, delay);
 }
@@ -294,7 +304,7 @@ let currentPeer = '';
 let badgeEl: HTMLElement | null = null;
 async function updateBadge() {
   try {
-    const n = watching() && isPaid() && currentPeer && chatEnabled(currentPeer) ? (await store.all()).filter((m) => m.peerId === currentPeer && m.deleted && !isBlobKey(m.k)).length : 0;
+    const n = watching() && isPaid() && currentPeer && chatEnabled(currentPeer) ? (await peerRecords(currentPeer)).filter((m) => m.deleted).length : 0;
     if(!n) { badgeEl?.remove(); badgeEl = null; return; }
     if(!badgeEl) {
       badgeEl = document.createElement('button');
@@ -347,10 +357,11 @@ function observeBubbles() {
   let t: number | undefined;
   const run = async() => {
     const list = queue.splice(0, queue.length);
-    for(const {peerId, mid} of list) {
-      try { await capture(await (rootScope as any).managers.appMessagesManager.getMessageByPeer(peerId, mid)); } catch{ /* xabar topilmadi */ }
-      currentPeer = String(peerId);
-    }
+    // xabarlar ishchidan bir yo'la so'raladi (oldin har biri navbat bilan: 40 ta bubble — 40 ta ketma-ket so'rov), keyin arxivga yoziladi
+    const mgr = (rootScope as any).managers.appMessagesManager;
+    const msgs = await Promise.all(list.map(({peerId, mid}) => Promise.resolve(mgr.getMessageByPeer(peerId, mid)).catch((): any => undefined)));
+    for(const m of msgs) { if(m) try { await capture(m); } catch{ /* yozilmadi */ } }
+    if(list.length) currentPeer = String(list[list.length - 1].peerId);
     updateBadge();
     updateReadButton();
     scheduleGhosts();
@@ -407,6 +418,7 @@ export function startTozaBackup() {
     try { startDictation(); } catch{ /* diktovka muhim emas */ }
     try { startCallBoost(); } catch{ /* qo'ng'iroq yordamchilari muhim emas */ }
     try { startNet(); } catch{ /* aloqa yordamchilari muhim emas */ }
+    try { startFastOpen(); } catch{ /* oldindan yuklash muhim emas: chat odatdagidek ochiladi */ }
     import('./biz').then((m) => m.startBiz()).catch((): void => undefined);     // Sharpa (Business) orqali Toza yopiq paytda ushlanganlar
   });
   // ishchi qayta ishga tushgan bo'lishi mumkin: har safar sahifaga qaytganda holatni qayta yuboramiz.
