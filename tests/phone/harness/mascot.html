@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toza — Tozachi sinovi</title>
+<script>if(/[?&]night=1/.test(location.search)) document.documentElement.classList.add('night');</script>
+<style>
+  /* tweb (Telegram Web K) ga o'xshash soddalashtirilgan sahifa: chatlar ro'yxati, ochiq chat, profil, sozlamalar */
+  :root{--primary-color:#3390ec;--surface-color:#fff;--background-color:#f4f4f5;--primary-text-color:#000;--secondary-text-color:#707579;--border-color:#dfe1e5;--message-out-background-color:#e3fee0;--font-regular:"Roboto",-apple-system,sans-serif}
+  html.night{--primary-color:#8774e1;--surface-color:#212121;--background-color:#181818;--primary-text-color:#fff;--secondary-text-color:#aaa;--border-color:#0f0f0f;--message-out-background-color:#766ac8}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--background-color);color:var(--primary-text-color);font-family:var(--font-regular)}
+  #page-chats{height:100%}
+  #main-columns{display:flex;height:100%}
+  #column-left{width:360px;flex:none;background:var(--surface-color);border-right:1px solid var(--border-color);display:flex;flex-direction:column;position:relative}
+  #column-center{flex:1;min-width:0;position:relative;background:#c8d9b9}
+  html.night #column-center{background:#0e1621}
+  #column-right{width:0;overflow:hidden;background:var(--surface-color);transition:width .25s}
+  body.is-right-column-shown #column-right{width:340px}
+  @media (max-width:600px){
+    #column-left{width:100%;border:0}
+    #column-center{position:fixed;inset:0;transform:translateX(100%);transition:transform .25s}
+    body:not(.is-left-column-shown) #column-center{transform:none}
+    body.is-left-column-shown #column-left{display:flex}
+    #column-right{position:fixed;inset:0;width:100%!important;transform:translateX(100%);transition:transform .25s;z-index:3}
+    body.is-right-column-shown #column-right{transform:none}
+  }
+  .sidebar-header{display:flex;flex-direction:column;gap:8px;padding:10px 14px 8px}
+  .sidebar-header .title{font-size:22px;font-weight:700}
+  .input-search input{width:100%;height:40px;border-radius:20px;border:1px solid var(--border-color);background:var(--background-color);color:inherit;padding:0 14px;font:inherit;outline:0}
+  #folders-container{flex:1;min-height:0}
+  #folders-container .scrollable{height:100%;overflow-y:auto}
+  .chatlist{list-style:none;margin:0;padding:0}
+  .chatlist-chat{display:flex;align-items:center;gap:12px;height:72px;padding:0 14px;color:inherit;text-decoration:none}
+  .avatar{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px}
+  .dialog-tx b{display:block;font-size:16px}
+  .dialog-tx span{color:var(--secondary-text-color);font-size:15px}
+  .settings-container{position:absolute;inset:0;background:var(--surface-color);display:none;padding:16px;z-index:2}
+  .settings-container.active{display:block}
+  .chat{position:absolute;inset:0;display:none;flex-direction:column}
+  .chat.active{display:flex}
+  .chat .topbar{height:56px;background:var(--surface-color);display:flex;align-items:center;gap:10px;padding:0 12px;font-weight:600}
+  .bubbles{flex:1;min-height:0;overflow-y:auto;padding:10px 10px 0}
+  .bubbles-inner{display:flex;flex-direction:column;gap:6px}
+  .bubble{max-width:75%;padding:7px 11px;border-radius:14px;background:var(--surface-color);align-self:flex-start;font-size:15px}
+  .bubble.is-out{align-self:flex-end;background:var(--message-out-background-color)}
+  .chat-input{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+  .chat-input-container{display:flex;gap:8px;align-items:flex-end}
+  .input-message-input{flex:1;min-height:44px;max-height:120px;overflow:auto;border-radius:22px;background:var(--surface-color);padding:11px 16px;font-size:16px;outline:0}
+  .btn-send{width:44px;height:44px;border-radius:50%;border:0;background:var(--primary-color);color:#fff;font-size:18px}
+  .profile{padding:20px;text-align:center}
+  .profile .avatar{width:120px;height:120px;margin:30px auto 10px;font-size:44px}
+</style>
+</head>
+<body class="animation-level-2 is-left-column-shown">
+<div class="whole page-chats" id="page-chats">
+  <div id="main-columns">
+    <div id="column-left">
+      <div class="sidebar-header"><div class="title">Chatlar</div><div class="input-search"><input placeholder="Qidiruv"></div></div>
+      <div id="folders-container"><div class="scrollable"><ul class="chatlist"></ul></div></div>
+      <div class="sidebar-slider-item settings-container"><h2>Sozlamalar</h2><p>Bildirishnomalar, maxfiylik, til…</p></div>
+    </div>
+    <div id="column-center">
+      <div class="chats-container">
+        <div class="chat">
+          <div class="topbar"><button id="back">‹</button><span id="peer-name"></span></div>
+          <div class="bubbles"><div class="bubbles-inner"></div></div>
+          <div class="chat-input"><div class="chat-input-container"><div class="input-message-input" contenteditable="true" data-placeholder="Xabar"></div><button class="btn-send">➤</button></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="column-right"><div class="profile"><div class="avatar" style="background:#845ef7">B</div><b id="profile-name">Bekzod</b><p>onlayn</p></div></div>
+  </div>
+</div>
+<script type="module" src="out/mascot-entry.js"></script>
+</body>
+</html>

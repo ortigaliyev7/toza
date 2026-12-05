@@ -159,7 +159,7 @@ export class MemoryStore implements ArchiveStore {
   async put(rec: ArchivedMessage, dirty: boolean) { this.m.set(rec.k, {rec: structuredClone(rec), d: dirty}); }
   async dirty(limit: number) { return [...this.m.values()].filter((x) => x.d).slice(0, limit).map((x) => structuredClone(x.rec)); }
   async clearDirty(items: {k: string; u: number}[]) { for(const {k, u} of items) { const x = this.m.get(k); if(x && x.rec.u === u) x.d = false; } }
-  async all() { return [...this.m.values()].map((x) => structuredClone(x.rec)); }
+  async all() { return [...this.m.values()].filter((x) => !x.rec.k.startsWith('~')).map((x) => structuredClone(x.rec)); }
   async forPeer(peerId: string) { return [...this.m.values()].filter((x) => x.rec.peerId === peerId && !isBlobKey(x.rec.k)).map((x) => structuredClone(x.rec)); }
   async clear() { this.m.clear(); }
   async remove(keys: string[]) { for(const k of keys) this.m.delete(k); }

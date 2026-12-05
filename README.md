@@ -60,6 +60,15 @@ Toza sozlamalari → Ko'rish → **Premium dizayn** (`overlay/src/lib/toza/ds.ts
 - Chatni chapga surish: Arxiv / O'chirish (tweb'ning `editPeerFolders` va o'chirish oynasi); papkalar bo'lsa «avto» rejimda o'chiq. Tortib yangilash: `forceGetDifference`. Ulanish holati paneli, badge/yangi xabar signali, yuborilgan xabar animatsiyasi, tebranish (Android Vibration API, iOS 18+ switch).
 - Sinov: `tests/ds.test.mjs`, `tests/phone/specs/design.spec.ts` (sahifa `harness/ds.html`).
 
+## Tozachi — jonli hamroh (Toza Living Mascot System)
+Toza sozlamalari → Ko'rish → **Tozachi**. Kod: `overlay/src/lib/toza/mascot.ts` (ishga tushirish, joylashuv, tweb hodisalari, sinxronizatsiya), `mascot-core.ts` (toza mantiq: holatlar, Event Manager, protokol; `tests/mascot.test.mjs`), `mascot-svg.ts` (yagona vektor personaj), `mascot-css.ts` (animatsiyalar), `mascot-ui.ts` (sozlamalar).
+- Animatsiya: Rive o'rniga SVG + CSS/Web Animations (yangi kutubxona yo'q, ~25 KB). Holatlar mashinasi, kirish parametrlari (`data-face/eyes/mouth/prop/motion`), holatlar orasida aralashtirish (joriy pozadan WAAPI bilan), ko'z bilan kuzatish, nafas, ko'z qisish, xarakterga qarab takrorlanmaydigan mikroharakatlar.
+- Hodisalar: `app_open, chat_open, typing, long_typing, message_sent, waiting_reply, message_received, message_deleted, message_edited, search, screen_transition, backup_started, offline, error, success` (+ `window` hodisasi `tozachi` boshqa modullar uchun). Ustuvorlik, navbat (2,5 s), takrorni to'xtatish.
+- Ikki foydalanuvchi: Telegram'ning real vaqt kanali — `messages.setTyping` + `sendMessageEmojiInteraction` (`dataJSON` ichida `{v:1,a:[],tozachi:{k,n,r?,e?,l?}}`). O'z serverimiz kerak emas, sherik Telegram tomonidan tasdiqlangan. Faqat shaxsiy chatda; ko'rinmas rejimda va Play ilovasining qoidalar rejimida yuborilmaydi. Rasmiy ilovalar `a: []` ni e'tiborsiz qoldiradi.
+- Saqlash: `localStorage.toza_mascot`; Toza zaxirasi yoqilgan bo'lsa shifrlangan `~tozachi` yozuvi (yangi qurilmada zaxira tiklanganda qaytadi).
+- Qo'shimchalar: kunlik kayfiyat (`toza_mascot_mood`, sherikka `m` maydonida), tozalash yordamchisi (`cleaner.ts` → `tozachi` hodisasi `cleanup`), yutuqlar (`toza_mascot_stats`, `ACHIEVEMENTS`), Premium aksessuarlar (`PREMIUM`, `toza_biz_paid`), ovozli xabarda og'iz (`dict.ts` → `toza-rec`), bayramlar (`holidayFor`: Yangi yil, Navro'z, Ramazon/hayit — `Intl` islomiy taqvimi), stikerlar (`mascot-stickers.ts`: `messages.uploadMedia` + `stickers.createStickerSet`).
+- Telefon sinovi: `tests/phone/specs/mascot.spec.ts` (ikki alohida brauzer konteksti = ikki foydalanuvchi).
+
 ## Toza sozlamalari
 Chap menyu → **Toza sozlamalari** (`overlay/src/lib/toza/settings.ts`, sozlamalar `prefs.ts`, hammasi localStorage'da):
 - **Ko'rinmas rejim**: «o'qildi» (va ovoz «tinglandi») yubormaslik, «yozmoqda» yubormaslik, doim «offlayn», hikoyani yashirin ko'rish. tweb ishchisida (`patches/0002-toza-ghost.patch`, bayroqlar `flags.ts`): o'qish faqat mahalliy bo'ladi; chatdagi «👁 O'qildi yuborish» tugmasi yoki «O'qilgan deb belgilash» serverga yuboradi.

@@ -153,6 +153,8 @@ export async function openCleaner<T extends CleanerItem, F extends string, S ext
     yes.onclick = async() => {
       yes.disabled = no.disabled = true;
       let done = 0;
+      const tell = (detail: any) => { try { window.dispatchEvent(new CustomEvent('tozachi', {detail: {type: 'cleanup', ...detail}})); } catch{ /* Tozachi supuradi */ } };
+      tell({phase: 'start'});
       try {
         for(let i = 0; i < ids.length; i += cfg.action.batch) {
           const part = ids.slice(i, i + cfg.action.batch);
@@ -160,8 +162,10 @@ export async function openCleaner<T extends CleanerItem, F extends string, S ext
           yes.textContent = `${cfg.action.doing} ${done}/${ids.length}`;
         }
         msg.textContent = cfg.action.done(done);
+        tell({phase: 'done', n: done, text: cfg.action.done(done)});
       } catch(err: any) {
         msg.textContent = `${done} tasi bajarildi, qolganida xato: ${err?.type || err?.message || err}`;
+        tell({phase: done ? 'done' : 'error', n: done, text: `${done} tasi tozalandi`});
       }
       const gone = new Set(ids.slice(0, done));
       all = all.filter((c) => !gone.has(c.id));

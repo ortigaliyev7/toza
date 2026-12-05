@@ -264,13 +264,18 @@ async function makeSync(code: string) {
 export async function flushNow(): Promise<number> {
   const sy = await ensureSync();
   if(!sy) return 0;
+  const tell = (phase: string) => { try { window.dispatchEvent(new CustomEvent('toza-backup', {detail: {phase}})); } catch{ /* Tozachi uchun */ } };
+  const busy = (await store.dirty(1).catch((): any[] => [])).length > 0;
+  if(busy) tell('start');
   try {
     const n = await sy.flush();
     state.lastError = '';
     if(n) state.lastFlush = Date.now();
+    if(busy) tell(n ? 'done' : 'idle');
     return n;
   } catch(e: any) {
     state.lastError = e instanceof TozaApiError ? e.code : String(e?.message || e);
+    if(busy) tell('error');
     throw e;
   }
 }
@@ -418,6 +423,7 @@ export function startTozaBackup() {
     try { startDictation(); } catch{ /* diktovka muhim emas */ }
     try { startCallBoost(); } catch{ /* qo'ng'iroq yordamchilari muhim emas */ }
     try { startNet(); } catch{ /* aloqa yordamchilari muhim emas */ }
+    import('./mascot').then((m) => m.startMascot({store, backupOn: isEnabled})).catch((): void => undefined);     // Tozachi — jonli hamroh
     try { startFastOpen(); } catch{ /* oldindan yuklash muhim emas: chat odatdagidek ochiladi */ }
     import('./biz').then((m) => m.startBiz()).catch((): void => undefined);     // Sharpa (Business) orqali Toza yopiq paytda ushlanganlar
   });
@@ -476,6 +482,7 @@ export async function restoreBackup(code: string): Promise<{messages: number; de
   sync = s;
   startTozaBackup();
   reportStatus(true);
+  try { window.dispatchEvent(new Event('toza-restored')); } catch{ /* Tozachi sozlamalari ham qaytadi */ }
   return res;
 }
 
