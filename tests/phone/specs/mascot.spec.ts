@@ -378,3 +378,17 @@ test('stikerlar: 16 ta rasm chiziladi va Telegram\'ga to\'plam bo\'lib yuborilad
   expect(create).toMatchObject({n: 16, emoji: '👋', user: 'inputUserSelf'});
   expect(create.short).toMatch(/^tozachi_[a-z][a-z0-9]*$/);
 });
+
+test('yangi o\'rnatishda Tozachi o\'chiq, sozlamadan yoqilsa chiqadi, tanlov saqlanadi', async({page}, info) => {
+  await page.goto('/mascot.html?yangi=1');
+  await page.waitForFunction(() => (window as any).__tz?.ready);
+  expect(await page.evaluate(() => (window as any).__tz.prefs().behavior.on)).toBe(false);
+  await expect.poll(async() => (await snap(page)).screen).toBe('hidden');
+  await expect.poll(async() => (await snap(page)).mine?.gone ?? true).toBe(true);
+  await shot(page, info, 'tozachi-yangi-ochiq-emas');
+  await tz(page, 'setPrefs', {behavior: {on: true}});
+  await expect.poll(async() => (await snap(page)).mine?.gone).toBe(false);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__tz?.ready);
+  expect(await page.evaluate(() => (window as any).__tz.prefs().behavior.on)).toBe(true);
+});
