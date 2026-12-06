@@ -196,7 +196,7 @@ export function openTozaSettings() {
       sec('Telegram\'ning o\'zida',
         info('translate', 'Tarjima', 'Butun chat, Premium\'siz ham: chat menyusi (⋮) → «Tarjima qilish». Bitta xabar: bosib turing → «Tarjima qilish»'),
         info('users', 'Akkauntlar va papkalar', 'Menyu → akkaunt qo\'shish (3 tagacha); Sozlamalar → Chat papkalari'),
-        info('palette', 'Ko\'rinish', 'Rang: «Toza profilim». Shrift, fon, tungi rejim: Sozlamalar → Umumiy'))
+        info('palette', 'Ko\'rinish', 'Shrift, fon, tungi rejim: Sozlamalar → Umumiy'))
     );
   }
 
