@@ -1,0 +1,29 @@
+diff --git a/src/components/chat/contextMenu.ts b/src/components/chat/contextMenu.ts
+index f8d5e8c..aa11c58 100644
+--- a/src/components/chat/contextMenu.ts
++++ b/src/components/chat/contextMenu.ts
+@@ -2839,7 +2839,10 @@ export default class ChatContextMenu {
+       return;
+     }
+ 
+-    return appDownloadManager.downloadToDisc({media: getMediaFromMessage(messages, true)});
++    const media = getMediaFromMessage(messages, true);
++    // Toza: xavfli fayl (APK/EXE) — avval ogohlantirish
++    if((window as any).tozaFileGuard?.(media, undefined, undefined, () => appDownloadManager.downloadToDisc({media}))) return;
++    return appDownloadManager.downloadToDisc({media});
+   };
+ 
+   public static getReactionsMenuPadding(position: 'vertical' | 'horizontal') {
+diff --git a/src/components/wrappers/document.ts b/src/components/wrappers/document.ts
+index 87275d7..447f5b7 100644
+--- a/src/components/wrappers/document.ts
++++ b/src/components/wrappers/document.ts
+@@ -366,6 +366,8 @@ export default async function wrapDocument({
+     const save = !e || e.isTrusted;
+     const doc = (docDiv as any).doc;
+     // const doc = await managers.appDocsManager.getDoc(docDiv.dataset.docId);
++    // Toza: APK/EXE kabi xavfli fayl o'zi yuklanmaydi, bosilganda ogohlantirish (overlay/src/lib/toza/guard.ts)
++    if(!onlyAttach && (window as any).tozaFileGuard?.(doc, ext, e, (ev: Event) => load(ev))) return;
+     let download: CancellablePromise<any>;
+     const queueId = hotReloadGuard.appImManager.chat?.bubbles?.lazyLoadQueue.queueId;
+     if(onlyAttach) {
