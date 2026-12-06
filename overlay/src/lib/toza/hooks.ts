@@ -14,6 +14,7 @@ import {mountQuickBar} from './quickbar';
 import {startAutoUpdate} from './update';
 import {startEyeCare} from './eyecare';
 import {startPlayer} from './player';
+import {startVidLoad} from './vidload';
 import {startOpenTracking} from './opened';
 import {startFastOpen} from './fastopen';
 import {startSelectionBar} from './selbar';
@@ -412,6 +413,7 @@ export function startTozaBackup() {
   try { startDs(); } catch{ /* dizayn tizimi muhim emas */ }
   try { startAnim(); } catch{ /* animatsiyalar muhim emas */ }
   try { startMobileNav(); } catch{ /* pastki panel muhim emas */ }
+  try { startVidLoad(); } catch{ /* video yuklanish foizi muhim emas */ }
   // Qolganlari chatlar ro'yxati chizilgandan keyin, brauzer bo'sh turganda: ilova tezroq ochiladi
   later(() => {
     try { startAutoUpdate(); } catch{ /* yangilanish tekshiruvi muhim emas */ }

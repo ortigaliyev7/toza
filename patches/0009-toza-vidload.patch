@@ -1,0 +1,32 @@
+diff --git a/src/components/preloader.ts b/src/components/preloader.ts
+index dd7f847..001a745 100644
+--- a/src/components/preloader.ts
++++ b/src/components/preloader.ts
+@@ -5,6 +5,7 @@ import cancelEvent from '@helpers/dom/cancelEvent';
+ import {attachClickEvent} from '@helpers/dom/clickEvent';
+ import isInDOM from '@helpers/dom/isInDOM';
+ import safeAssign from '@helpers/object/safeAssign';
++import {ringLabel} from '@lib/toza/vidload-core';
+ import PreloaderRing from '@components/preloaderRing';
+ 
+ const TRANSITION_TIME = 200;
+@@ -239,6 +240,11 @@ export default class ProgressivePreloader {
+       // console.log('preloader download', promise, details);
+       const percents = details.done / details.total * 100;
+       this.setProgress(percents);
++      // * Toza: halqa ostida foiz va hajm («37% · 3.1 MB / 8.4 MB»), CSS — lib/toza/vidload.ts
++      if(this.preloader && !this.isUpload) {
++        const label = ringLabel(details.done, details.total);
++        if(label && percents < 100) this.preloader.dataset.tzPct = label; else delete this.preloader.dataset.tzPct;
++      }
+     });
+   }
+ 
+@@ -328,6 +334,7 @@ export default class ProgressivePreloader {
+   }
+ 
+   public setProgress(percents: number) {
++    if(this.preloader && (percents <= 0 || percents >= 100)) delete this.preloader.dataset.tzPct; // * Toza
+     if(this.ring) {
+       this.ring.setTarget(percents / 100);
+       return;
