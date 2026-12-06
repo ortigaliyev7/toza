@@ -25,6 +25,7 @@ import {startDictation} from './dict';
 import {startMobileNav} from './mobile';
 import {startCallBoost} from './calls';
 import {startNet} from './net';
+import {startGuard} from './guard';
 
 const LS_CODE = 'toza_code';
 const LS_ON = 'toza_on';
@@ -405,6 +406,7 @@ export function startTozaBackup() {
   const on = (fn: (...a: any[]) => any) => (...a: any[]) => { if(watching()) fn(...a); };
   rootScope.addEventListener('history_append', on(({message}: any) => capture(message)));
   rootScope.addEventListener('history_append', ({message}: any) => { onKeyword(message).catch((): void => undefined); });
+  try { startGuard(); } catch{ /* himoya ulanmasa ham ilova ishlasin */ }     // APK va xavfli havolalar: birinchi bosishdan oldin
   bindTranslitKeys();
   try { startScriptModes(); } catch{ /* lotin/kirill rejimlari muhim emas */ }
   try { mountQuickBar(); } catch{ /* tezkor tugmalar muhim emas */ }
