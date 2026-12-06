@@ -1,6 +1,6 @@
 // Xavfsizlik: APK/dastur fayllari va xavfli havolalardan himoya (Toza sozlamalari → Xavfsizlik, ikkalasi ham sukut bo'yicha yoqilgan).
 //  - Fayl: chatdagi .apk, .exe … o'zi yuklanmaydi (tweb'ning avto-yuklashi to'xtatiladi) va bosilganda ogohlantirish:
-//    «Xavfli bo'lishi mumkin, ishonchingiz komil bo'lsagina o'rnating». Ulanish: patches/0009 → window.tozaFileGuard.
+//    «Xavfli bo'lishi mumkin, ishonchingiz komil bo'lsagina o'rnating». Ulanish: patches/0010 → window.tozaFileGuard.
 //  - Havola: bosish (click/auxclick, eng oldin — window capture) va window.open (tugmalar, safeWindowOpen) tekshiriladi.
 //    Fishing/soxta sayt — bloklanadi, ochib bo'lmaydi; qisqartirilgan, yashirin, shubhali, APK havola — ogohlantirish + tasdiq.
 //  - Chatda: xavfli havolalar qizil ⚠ bilan belgilanadi, APK fayl ostida «xavfli bo'lishi mumkin».
@@ -127,7 +127,7 @@ export function fileWarning(name: string, v: {app: boolean; ext: string; disguis
 }
 
 /**
- * tweb'dagi fayl yuklash shu yerdan o'tadi (patches/0009: wrappers/document.ts → load, chat menyusi → «Yuklab olish»).
+ * tweb'dagi fayl yuklash shu yerdan o'tadi (patches/0010: wrappers/document.ts → load, chat menyusi → «Yuklab olish»).
  * true — Toza o'zi hal qildi (tweb hech narsa qilmasin). Avto-yuklash (e.isTrusted=false) jimgina to'xtatiladi.
  */
 export function tozaFileGuard(doc: any, ext?: string, e?: Event, proceed?: (e: Event) => void): boolean {
