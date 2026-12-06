@@ -14,6 +14,7 @@ import {mountQuickBar} from './quickbar';
 import {startAutoUpdate} from './update';
 import {startEyeCare} from './eyecare';
 import {startPlayer} from './player';
+import {startVidLoad} from './vidload';
 import {startOpenTracking} from './opened';
 import {startFastOpen} from './fastopen';
 import {startSelectionBar} from './selbar';
@@ -25,6 +26,7 @@ import {startDictation} from './dict';
 import {startMobileNav} from './mobile';
 import {startCallBoost} from './calls';
 import {startNet} from './net';
+import {startGuard} from './guard';
 
 const LS_CODE = 'toza_code';
 const LS_ON = 'toza_on';
@@ -405,6 +407,7 @@ export function startTozaBackup() {
   const on = (fn: (...a: any[]) => any) => (...a: any[]) => { if(watching()) fn(...a); };
   rootScope.addEventListener('history_append', on(({message}: any) => capture(message)));
   rootScope.addEventListener('history_append', ({message}: any) => { onKeyword(message).catch((): void => undefined); });
+  try { startGuard(); } catch{ /* himoya ulanmasa ham ilova ishlasin */ }     // APK va xavfli havolalar: birinchi bosishdan oldin
   bindTranslitKeys();
   try { startScriptModes(); } catch{ /* lotin/kirill rejimlari muhim emas */ }
   try { mountQuickBar(); } catch{ /* tezkor tugmalar muhim emas */ }
@@ -412,6 +415,7 @@ export function startTozaBackup() {
   try { startDs(); } catch{ /* dizayn tizimi muhim emas */ }
   try { startAnim(); } catch{ /* animatsiyalar muhim emas */ }
   try { startMobileNav(); } catch{ /* pastki panel muhim emas */ }
+  try { startVidLoad(); } catch{ /* video yuklanish foizi muhim emas */ }
   // Qolganlari chatlar ro'yxati chizilgandan keyin, brauzer bo'sh turganda: ilova tezroq ochiladi
   later(() => {
     try { startAutoUpdate(); } catch{ /* yangilanish tekshiruvi muhim emas */ }
@@ -425,6 +429,7 @@ export function startTozaBackup() {
     try { startNet(); } catch{ /* aloqa yordamchilari muhim emas */ }
     import('./mascot').then((m) => m.startMascot({store, backupOn: isEnabled})).catch((): void => undefined);     // Tozachi — jonli hamroh
     try { startFastOpen(); } catch{ /* oldindan yuklash muhim emas: chat odatdagidek ochiladi */ }
+    import('./qulay').then((m) => m.startQulay()).catch((): void => undefined);     // tez ochilish, sust internet, batareya, bir qo'l, fon, vidjet
     import('./biz').then((m) => m.startBiz()).catch((): void => undefined);     // Sharpa (Business) orqali Toza yopiq paytda ushlanganlar
   });
   // ishchi qayta ishga tushgan bo'lishi mumkin: har safar sahifaga qaytganda holatni qayta yuboramiz.

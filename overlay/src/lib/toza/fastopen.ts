@@ -50,7 +50,7 @@ function visiblePeers(): number[] {
 }
 
 async function warmTop() {
-  if(!featureOn('fastopen') || !allowWarm((navigator as any).connection)) return;
+  if(!featureOn('fastopen') || !allowWarm((navigator as any).connection) || document.documentElement.classList.contains('tz-saver')) return;   // batareya tejashda oldindan yuklamaymiz
   for(const p of pickWarm(visiblePeers(), openedMap())) {
     if(document.hidden) return;
     if(await warmPeer(p)) await new Promise((r) => setTimeout(r, 350));          // serverga bir yo'la ko'p so'rov yubormaslik uchun

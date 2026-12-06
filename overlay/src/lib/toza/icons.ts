@@ -47,6 +47,7 @@ const P: Record<string, string> = {
   install: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7.5v7"/><path d="M9 11.8l3 3 3-3"/>',
   save: '<path d="M5 3.5h11l3.5 3.5v13.5h-14.5z"/><path d="M8 3.5v5h7v-5"/><rect x="8" y="13" width="8" height="5" rx="1"/>',
   chevron: '<path d="M9.5 6l6 6-6 6"/>',
+  news: '<rect x="3.5" y="4.5" width="14" height="15" rx="2.5"/><path d="M17.5 8.5h1.5a1.5 1.5 0 0 1 1.5 1.5v7a2.5 2.5 0 0 1-5 0"/><path d="M7 8.5h7M7 12h7M7 15.5h4"/>',
   archive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1.2"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M10 12.5h4"/>',
   unarchive: '<rect x="3.5" y="4.5" width="17" height="4" rx="1.2"/><path d="M5 8.5v10a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-10"/><path d="M12 17v-5.5M9.5 14l2.5-2.5 2.5 2.5"/>',
   arrowDown: '<path d="M12 5v14"/><path d="M6.5 13.5L12 19l5.5-5.5"/>',

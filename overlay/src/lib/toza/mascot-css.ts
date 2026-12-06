@@ -11,7 +11,17 @@ export const MASCOT_CSS = `
 .tzc-svg{width:100%;height:100%;overflow:visible;display:block}
 .tzc-svg *{transform-box:view-box}
 .tzc-skin{fill:var(--tzc-body)}
-.tzc-edge{stroke:var(--tzc-line);stroke-width:2;stroke-linejoin:round}
+.tzc-edge{stroke:var(--tzc-line);stroke-width:1.8;stroke-linejoin:round}
+.tzc-g1{stop-color:var(--tzc-body)}.tzc-g2{stop-color:var(--tzc-body)}
+.tzc-h1,.tzc-h2{stop-color:var(--tzc-accent)}
+.tzc-shine{fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;opacity:.55}
+.tzc-irisglow{fill:var(--tzc-accent);opacity:.45}
+@supports (color:color-mix(in srgb,red,blue)){
+  .tzc-g2{stop-color:color-mix(in srgb,var(--tzc-body) 82%,var(--tzc-accent))}
+  .tzc-h1{stop-color:color-mix(in srgb,var(--tzc-accent) 72%,#fff)}
+  .tzc-h2{stop-color:color-mix(in srgb,var(--tzc-accent) 78%,#0F2A4A)}
+  .tzc-edge{stroke:color-mix(in srgb,var(--tzc-accent) 40%,var(--tzc-line))}
+}
 .tzc-acc{fill:var(--tzc-accent)}
 .tzc-soft{opacity:.92}
 .tzc-band{fill:var(--tzc-line);opacity:.82}
@@ -46,11 +56,11 @@ export const MASCOT_CSS = `
 .tzc-eyeline{stroke:var(--tzc-eye);stroke-width:3.2}
 .tzc-iris{fill:var(--tzc-eye)}
 .tzc-hl{fill:#fff}
-.tzc-mouth{fill:var(--tzc-line)}
-.tzc-tongue{fill:#F97316}
+.tzc-mouth{fill:#5B1A2E}
+.tzc-tongue{fill:#FB6B3A}
 .tzc-heart{fill:#F43F5E}
 .tzc-cheeks ellipse{fill:#F9A8D4;opacity:.75}
-.tzc-shadow{fill:#0F2A4A;opacity:.12}
+.tzc-shadow{fill:var(--tzc-accent);opacity:.22}
 html.night .tzc-shadow{fill:#000;opacity:.35}
 .tzc-screen{fill:#BFE3FF}.tzc-screen2{fill:#8CCFF3}
 .tzc-cloud{fill:#fff}
@@ -79,7 +89,7 @@ ${vis('eyes', EYE_VARIANTS, 'e')}
 ${vis('mouth', MOUTH_VARIANTS, 'm')}
 ${vis('brows', BROW_VARIANTS, 'b')}
 .tzc-v[data-e]{transform:scale(.85)}
-.tzc-cheeks{opacity:0;transition:opacity .2s}.tzc[data-cheeks="1"] .tzc-cheeks,.tzc-cheeks.tzc-always{opacity:1}
+.tzc-cheeks{opacity:.45;transition:opacity .2s}.tzc[data-cheeks="1"] .tzc-cheeks,.tzc-cheeks.tzc-always{opacity:1}
 .tzc-lid{opacity:0;transition:opacity .15s}.tzc[data-lid="1"] .tzc-lid{opacity:1}
 .tzc-mouthbox{transform-origin:60px 78px;transform:scale(var(--tzc-mimic,1))}
 
@@ -97,9 +107,9 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 /* asosiy qismlar: aylanish nuqtalari */
 .tzc-root{transform-origin:60px 124px}
 .tzc-squash{transform-origin:60px 124px}
-.tzc-head{transform-origin:60px 92px;transition:transform calc(380ms/var(--tzc-k)) cubic-bezier(.34,1.4,.64,1)}
-.tzc-arm-l{transform-origin:40px 94px;transition:transform calc(300ms/var(--tzc-k)) cubic-bezier(.34,1.4,.64,1)}
-.tzc-arm-r{transform-origin:80px 94px;transition:transform calc(300ms/var(--tzc-k)) cubic-bezier(.34,1.4,.64,1)}
+.tzc-head{transform-origin:60px 96px;transition:transform calc(380ms/var(--tzc-k)) cubic-bezier(.34,1.4,.64,1)}
+.tzc-arm-l{transform-origin:42px 102px;transition:transform calc(300ms/var(--tzc-k)) cubic-bezier(.34,1.4,.64,1)}
+.tzc-arm-r{transform-origin:78px 102px;transition:transform calc(300ms/var(--tzc-k)) cubic-bezier(.34,1.4,.64,1)}
 
 /* doimiy nafas olish (tirik) */
 .tzc-squash{animation:tzc-breathe calc(3.6s/var(--tzc-k)) ease-in-out infinite}
@@ -119,6 +129,9 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc[data-motion="jump"] .tzc-root{animation:tzc-jump calc(900ms/var(--tzc-k)) cubic-bezier(.3,.7,.4,1) 1}
 .tzc[data-motion="jump"] .tzc-arm-l,.tzc[data-motion="spin"] .tzc-arm-l,.tzc[data-motion="catch"] .tzc-arm-l{transform:rotate(70deg)}
 .tzc[data-motion="jump"] .tzc-arm-r,.tzc[data-motion="spin"] .tzc-arm-r,.tzc[data-motion="catch"] .tzc-arm-r{transform:rotate(-70deg)}
+.tzc[data-motion="walk"] .tzc-root{animation:tzc-walk calc(420ms/var(--tzc-k)) ease-in-out infinite alternate}
+.tzc[data-motion="walk"] .tzc-arm-l{transform:rotate(14deg)}.tzc[data-motion="walk"] .tzc-arm-r{transform:rotate(-14deg)}
+@keyframes tzc-walk{0%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(calc(-3px*var(--tzc-amp))) rotate(0)}100%{transform:translateY(0) rotate(4deg)}}
 .tzc[data-motion="hop"] .tzc-root{animation:tzc-hop calc(620ms/var(--tzc-k)) cubic-bezier(.3,.7,.4,1) 1}
 .tzc[data-motion="wave"] .tzc-arm-r{animation:tzc-wave calc(520ms/var(--tzc-k)) ease-in-out infinite alternate}
 .tzc[data-motion="wave"] .tzc-head{transform:rotate(calc(5deg*var(--tzc-amp)))}
@@ -196,7 +209,7 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 /* sahnadagi joy: ilova ustida suzib yuradi, ekran almashganda «sakrab» o'tadi */
 .tzc-stage{position:fixed;left:0;top:0;z-index:5;pointer-events:none;contain:layout style}
 .tzc-actor{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;touch-action:manipulation;will-change:transform;
-  transition:transform calc(460ms/var(--tzc-k,1)) cubic-bezier(.34,1.25,.64,1),opacity .25s ease;outline:none}
+  transition:transform calc(460ms/var(--tzc-k,1)) cubic-bezier(.34,1.15,.64,1),opacity .25s cubic-bezier(.23,1,.32,1);outline:none}
 .tzc-actor .tzc{pointer-events:none}
 .tzc-actor.tzc-gone{opacity:0;pointer-events:none}
 .tzc-actor.tzc-peek{opacity:.55}
@@ -212,13 +225,16 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc-sheet{position:fixed;z-index:1000;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);max-width:420px;margin:0 auto;
   background:var(--surface-color,#fff);color:var(--primary-text-color,#000);border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.22);padding:14px 14px 10px;
   max-height:calc(100% - 16px - env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;
-  font-family:var(--font-regular,system-ui);transform:translateY(16px);opacity:0;transition:transform .32s cubic-bezier(.34,1.25,.64,1),opacity .2s}
+  font-family:var(--font-regular,system-ui);transform:translateY(24px);opacity:0;transition:transform .4s cubic-bezier(.32,.72,0,1),opacity .2s cubic-bezier(.23,1,.32,1)}
 .tzc-sheet.on{transform:none;opacity:1}
 .tzc-sheet-back{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.18)}
+.tzc-sheet .tzc-title{margin:0 4px 6px;font:700 17px var(--font-regular,system-ui)}
+.tzc-guest{z-index:2}
 .tzc-sheet h4{margin:2px 4px 8px;font-size:13px;font-weight:600;color:var(--secondary-text-color,#707579);text-transform:none}
 .tzc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-bottom:8px}
 .tzc-chip{display:flex;flex-direction:column;align-items:center;gap:1px;border:0;border-radius:14px;padding:6px 2px;background:var(--background-color,#f4f4f5);
-  color:inherit;font:500 11px/1.2 var(--font-regular,system-ui);cursor:pointer;transition:transform .12s}
+  color:inherit;font:500 11px/1.2 var(--font-regular,system-ui);cursor:pointer;transition:transform .12s cubic-bezier(.23,1,.32,1)}
+.tzc-chip:active{transform:scale(.97)}
 .tzc-chip b{font-size:20px;line-height:1.1;font-weight:400}
 .tzc-chip:active{transform:scale(.94)}
 .tzc-chip[disabled]{opacity:.45}
@@ -234,6 +250,38 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc-paused *{animation-play-state:paused!important}
 @media (prefers-reduced-motion:reduce){.tzc *{animation:none!important}.tzc-actor{transition:opacity .2s}}
 
+/* o'z rasmidan Tozachi: yuz o'rniga hissiyot belgisi */
+.tzc-badge{opacity:0;transform:scale(.9);transform-origin:100px 18px;transition:opacity .18s cubic-bezier(.23,1,.32,1),transform .25s cubic-bezier(.23,1,.32,1)}
+.tzc-badge circle{fill:var(--surface-color,#fff);stroke:var(--tzc-accent);stroke-width:1.5}
+.tzc-badge text{font-size:15px}
+.tzc-badge.on{opacity:1;transform:none}
+.tzc-has-img~.tzc-p,.tzc-has-img .tzc-p{transform-origin:100px 40px}
+.tzc-name{width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--border-color,#dfe1e5);background:var(--surface-color,#fff);color:inherit;font:500 15px var(--font-regular,system-ui)}
+.tzc-imgbox{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+/* qisqa xabar (yashirildi / o'chirildi + Qaytarish) */
+.tzc-toast{position:fixed;z-index:1001;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);max-width:420px;margin:0 auto;display:flex;align-items:center;gap:10px;
+  padding:12px 12px 12px 16px;border-radius:16px;background:#1F2328;color:#fff;font:500 14px/1.35 var(--font-regular,system-ui);box-shadow:0 8px 28px rgba(0,0,0,.25);
+  opacity:0;transform:translateY(12px);transition:opacity .2s cubic-bezier(.23,1,.32,1),transform .3s cubic-bezier(.23,1,.32,1)}
+.tzc-toast.on{opacity:1;transform:none}
+.tzc-toast span{flex:1}
+.tzc-toast button{border:0;background:none;color:#5EEAD4;font:700 14px var(--font-regular,system-ui);padding:6px 4px;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.tzc-toast{transform:none}}
+/* sozlamalar: tayyor Tozachilar va «Ko'proq sozlash» */
+.tzc-presets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.tzc-preset{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px 6px;border:2px solid transparent;border-radius:16px;
+  background:var(--background-color,#f4f4f5);color:inherit;font:500 12px var(--font-regular,system-ui);cursor:pointer;transition:transform .12s,border-color .15s}
+.tzc-preset:active{transform:scale(.96)}
+.tzc-preset.on{border-color:var(--primary-color,#0A84FF);background:color-mix(in srgb,var(--primary-color,#0A84FF) 8%,var(--background-color,#f4f4f5))}
+.tz-pop button.tzc-sw{width:30px;height:30px;min-width:0;flex:none;padding:0!important;border-radius:50%!important;background:var(--c)!important;border:2px solid var(--border-color,#dfe1e5)!important}
+.tz-pop button.tzc-preset{height:auto;min-width:0;width:auto;padding:8px 4px 6px!important;border-radius:16px!important;border:2px solid transparent!important;font:600 12px/1.2 var(--font-regular,system-ui)!important}
+.tz-pop button.tzc-preset.on{border-color:var(--primary-color,#0A84FF)!important}
+.tzc-preset .tzc{flex:none}
+.tz-pop label.tzc-keep{display:flex;align-items:center;gap:8px;margin:8px 0}
+.tzc-more{margin:6px 0 4px}
+.tzc-more>summary{list-style:none;cursor:pointer;padding:12px 4px;font:600 14px var(--font-regular,system-ui);color:var(--primary-color,#0A84FF)}
+.tzc-more>summary::-webkit-details-marker{display:none}
+.tzc-more>summary::after{content:" ›";display:inline-block;transition:transform .2s}
+.tzc-more[open]>summary::after{transform:rotate(90deg)}
 /* sozlamalardagi namuna */
 .tzc-preview{display:flex;justify-content:center;align-items:flex-end;height:150px;border-radius:18px;margin:6px 0 10px;
   background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--tzc-accent,#2DD4BF) 22%,transparent),transparent 70%),var(--background-color,#f4f4f5)}
