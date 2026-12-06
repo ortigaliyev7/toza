@@ -1,6 +1,6 @@
 // Xavfsizlik: APK/dastur fayllari va xavfli havolalardan himoya (Toza sozlamalari → Xavfsizlik, ikkalasi ham sukut bo'yicha yoqilgan).
 //  - Fayl: chatdagi .apk, .exe … o'zi yuklanmaydi (tweb'ning avto-yuklashi to'xtatiladi) va bosilganda ogohlantirish:
-//    «Xavfli bo'lishi mumkin, ishonchingiz komil bo'lsagina o'rnating». Ulanish: patches/0009 → window.tozaFileGuard.
+//    «Xavfli bo'lishi mumkin, ishonchingiz komil bo'lsagina o'rnating». Ulanish: patches/0010 → window.tozaFileGuard.
 //  - Havola: bosish (click/auxclick, eng oldin — window capture) va window.open (tugmalar, safeWindowOpen) tekshiriladi.
 //    Fishing/soxta sayt — bloklanadi, ochib bo'lmaydi; qisqartirilgan, yashirin, shubhali, APK havola — ogohlantirish + tasdiq.
 //  - Chatda: xavfli havolalar qizil ⚠ bilan belgilanadi, APK fayl ostida «xavfli bo'lishi mumkin».
