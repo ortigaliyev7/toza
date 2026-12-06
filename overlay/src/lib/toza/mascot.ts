@@ -30,7 +30,9 @@ export function mascotPrefs(): MascotPrefs {
   if(prefsCache) return prefsCache;
   let raw: any = null;
   try { raw = JSON.parse(localStorage.getItem(LS) || 'null'); } catch{ /* buzilgan */ }
-  prefsCache = sanitizePrefs(raw || {look: DEFAULT_LOOK, behavior: DEFAULT_BEHAVIOR});
+  // Yangi o'rnatishda (hali sozlama saqlanmagan) Tozachi o'chiq: foydalanuvchi o'zi Toza sozlamalari → Tozachi'dan yoqadi.
+  // Avval saqlangan sozlamasi borlar tanlovi o'zgarmaydi.
+  prefsCache = sanitizePrefs(raw || {look: DEFAULT_LOOK, behavior: {...DEFAULT_BEHAVIOR, on: false}});
   return prefsCache;
 }
 export function setMascotPrefs(p: {look?: Partial<Look>; behavior?: Partial<MascotPrefs['behavior']>; img?: string}, fromRemote = false): boolean {

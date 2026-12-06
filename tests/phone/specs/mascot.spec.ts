@@ -498,3 +498,17 @@ test('oson o\'chirish/yoqish: paneldan «O\'chirish», uzoq bosib yashirish, «Q
   await p.locator('.tzc-toast button', {hasText: 'Qaytarish'}).click();
   await expect.poll(async() => (await snap(p)).mine.gone).toBe(false);
 });
+
+test('yangi o\'rnatishda Tozachi o\'chiq, sozlamadan yoqilsa chiqadi, tanlov saqlanadi', async({page}, info) => {
+  await page.goto('/mascot.html?yangi=1');
+  await page.waitForFunction(() => (window as any).__tz?.ready);
+  expect(await page.evaluate(() => (window as any).__tz.prefs().behavior.on)).toBe(false);
+  await expect.poll(async() => (await snap(page)).screen).toBe('hidden');
+  await expect.poll(async() => (await snap(page)).mine?.gone ?? true).toBe(true);
+  await shot(page, info, 'tozachi-yangi-ochiq-emas');
+  await tz(page, 'setPrefs', {behavior: {on: true}});
+  await expect.poll(async() => (await snap(page)).mine?.gone).toBe(false);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__tz?.ready);
+  expect(await page.evaluate(() => (window as any).__tz.prefs().behavior.on)).toBe(true);
+});
