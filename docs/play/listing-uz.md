@@ -27,4 +27,4 @@ Toza Premium (ixtiyoriy obuna):
 Pul topish: faqat Toza Premium obunasi. Reklama yo'q, ma'lumot sotilmaydi.
 Manba kodi ochiq (GPL-3.0).
 
-Maxfiylik: https://<sayt>/privacy.html
+Maxfiylik: https://toza-production.up.railway.app/privacy.html
