@@ -272,8 +272,9 @@ test('ism: tozalanadi, 16 belgigacha, bo\'sh bo\'lsa Tozachi; boshqa qurilmaga k
   assert.equal(sanitizeName(42), DEFAULT_NAME);
   assert.equal(Array.from(sanitizeName('😀'.repeat(30))).length, 16);
   assert.equal(sanitizeBehavior({name: 'Mushuk'}).name, 'Mushuk');
-  assert.equal(sanitizeBehavior({}).roam, true);
-  assert.equal(sanitizeBehavior({roam: false}).roam, false);
+  assert.equal(sanitizeBehavior({}).roam, false);
+  assert.equal(sanitizeBehavior({roam: true}).roam, false, 'eski saqlangan odatiy qiymat hisobga olinmaydi');
+  assert.equal(sanitizeBehavior({where: 'always', roam: true}).roam, true);
 });
 
 test('mehmonga borish: paket faqat tayyor gap raqami va ism bilan; noto\'g\'ri raqam/ism rad etiladi', async() => {
@@ -325,4 +326,42 @@ test('yangi chizilish: har chaqiruvda gradient id takrorlanmaydi', () => {
   const id = (s) => /radialGradient id="([^"]+)"/.exec(s)[1];
   assert.notEqual(id(a), id(b));
   assert.match(a, new RegExp(`url\\(#${id(a)}\\)`));
+});
+
+test('qachon ko\'rinsin: odatda faqat chatlar ro\'yxatida, chatda esa sherik kelganda', async() => {
+  const {showsOn, calmAllows} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  assert.equal(sanitizeBehavior({}).where, 'calm');
+  assert.equal(sanitizeBehavior({where: 'xyz'}).where, 'calm');
+  for(const s of ['chat', 'search', 'profile', 'settings', 'hidden']) assert.equal(showsOn('calm', s, false), false, s);
+  assert.equal(showsOn('calm', 'chatlist', false), true);
+  assert.equal(showsOn('calm', 'chat', true), true);
+  assert.equal(showsOn('always', 'profile', false), true);
+  assert.equal(showsOn('always', 'hidden', true), false);
+  assert.equal(calmAllows('backup'), false);
+  assert.equal(calmAllows('tap'), true);
+});
+
+test('3D: shakldan yopiq, silliq to\'r (mesh) chiqadi; pozalar hamma harakatda chekli va joyida', async() => {
+  const {ball, meshSdf, poseFor, Springs, REST, JOINTS} = await import('../overlay/src/lib/toza/mascot-3d-core.ts');
+  const m = meshSdf(ball(0, 0, 0, 1), [-1.2, -1.2, -1.2], [1.2, 1.2, 1.2], 0.15);
+  assert.ok(m.idx.length > 300 && m.idx.length % 3 === 0);
+  for(let i = 0; i < m.pos.length; i += 3) {
+    assert.ok(Math.abs(Math.hypot(m.pos[i], m.pos[i + 1], m.pos[i + 2]) - 1) < 0.06);
+    assert.ok(m.pos[i] * m.nor[i] + m.pos[i + 1] * m.nor[i + 1] + m.pos[i + 2] * m.nor[i + 2] > 0.8, 'normal tashqariga');
+  }
+  const edges = new Map();                                       // har bir qirra aynan ikki uchburchakda: teshik yo'q
+  for(let i = 0; i < m.idx.length; i += 3) for(const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+    const k = [m.idx[i + a], m.idx[i + b]].sort((x, y) => x - y).join();
+    edges.set(k, (edges.get(k) || 0) + 1);
+  }
+  assert.ok([...edges.values()].every((n) => n === 2));
+  for(const s of Object.keys(STATES)) for(let t = 0; t < 4; t += 0.13) {
+    const p = poseFor(STATES[s].motion, t, 1.4, 1);
+    for(const j of JOINTS) assert.ok(Number.isFinite(p[j]), `${s}.${j}`);
+    assert.ok(Math.abs(p.y) < 1.5, s);
+  }
+  const sp = new Springs();
+  const target = {...REST, ra: 2.5};
+  for(let i = 0; i < 240; i++) sp.step(target, 1 / 60);
+  assert.ok(Math.abs((sp.v?.ra ?? sp.pose?.ra ?? sp.cur?.ra) - 2.5) < 0.05);
 });

@@ -73,6 +73,8 @@ export type Behavior = {
   name: string;
   /** Bo'sh turganda ekran bo'ylab o'zi sayr qiladi. */
   roam: boolean;
+  /** Qachon ko'rinadi: `calm` — faqat kerak paytda (chatlar ro'yxati, sherikning Tozachisi kelganda), `always` — hamma ekranda. */
+  where: 'calm' | 'always';
 };
 export const DEFAULT_NAME = 'Tozachi';
 export const NAME_MAX = 16;
@@ -82,7 +84,7 @@ export function sanitizeName(v: unknown): string {
   const t = Array.from(v.replace(/[\u0000-\u001f\u007f-\u009f<>&"`\\]/g, '').replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX).join('').trim();
   return t || DEFAULT_NAME;
 }
-export const DEFAULT_BEHAVIOR: Behavior = {on: true, side: 'left', speed: 1, intensity: 'normal', motion: 'auto', sync: true, autoReply: true, hiddenUntil: 0, holidays: true, name: DEFAULT_NAME, roam: true};
+export const DEFAULT_BEHAVIOR: Behavior = {on: true, side: 'left', speed: 1, intensity: 'normal', motion: 'auto', sync: true, autoReply: true, hiddenUntil: 0, holidays: true, name: DEFAULT_NAME, roam: false, where: 'calm'};
 export function sanitizeBehavior(raw: any): Behavior {
   const r = raw && typeof raw === 'object' ? raw : {};
   const d = DEFAULT_BEHAVIOR;
@@ -91,7 +93,9 @@ export function sanitizeBehavior(raw: any): Behavior {
     on: r.on !== false, side: r.side === 'right' ? 'right' : 'left', speed: sp >= 0.5 && sp <= 1.6 ? Math.round(sp * 100) / 100 : d.speed,
     intensity: r.intensity === 'low' || r.intensity === 'high' ? r.intensity : 'normal', motion: r.motion === 'reduced' ? 'reduced' : 'auto',
     sync: r.sync !== false, autoReply: r.autoReply !== false, hiddenUntil: Number(r.hiddenUntil) > 0 ? Number(r.hiddenUntil) : 0, holidays: r.holidays !== false,
-    name: sanitizeName(r.name), roam: r.roam !== false
+    name: sanitizeName(r.name), where: r.where === 'always' ? 'always' : 'calm',
+    // eski sozlamada (`where` yo'q) sayr o'zi yoqilgan edi va xalaqit berardi: endi faqat foydalanuvchi yoqsa ishlaydi
+    roam: r.where !== undefined && r.roam === true
   };
 }
 export type MascotPrefs = {look: Look; behavior: Behavior; u: number; img: string};
@@ -415,6 +419,14 @@ export function reactTo(p: Packet, o: {myLastJoyAt: number; now: number; autoRep
 
 // ---------------------------------------------------------------- ekran va joylashuv
 export type Screen = 'overlay' | 'chatlist' | 'chat' | 'profile' | 'settings' | 'search' | 'hidden';
+/** `calm` rejimida ham ko'rsatiladigan hodisalar (qolganlari jim o'tadi: Tozachi har narsaga sakrayvermaydi). */
+const CALM_EVENTS = new Set(['tap', 'offline', 'error', 'cleanup', 'achievement', 'message_sent', 'message_received', 'typing', 'long_typing', 'recording']);
+export const calmAllows = (type: string) => CALM_EVENTS.has(type);
+/** Shu ekranda ko'rinsinmi. `peer` — ochiq chatda sherikning Tozachisi ham bor (yoki mehmon kelgan). */
+export function showsOn(where: Behavior['where'], s: Screen, peer: boolean): boolean {
+  if(s === 'hidden') return false;
+  return where === 'always' || s === 'overlay' || s === 'chatlist' || (s === 'chat' && peer);
+}
 /** Ekran almashganda qanday o'tish: o'tish holati va yo'nalishi. */
 export function transitionFor(from: Screen, to: Screen): {state: StateName; dir: -1 | 0 | 1} | null {
   if(from === to || to === 'hidden') return null;

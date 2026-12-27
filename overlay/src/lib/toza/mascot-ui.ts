@@ -8,7 +8,7 @@ import {
 } from './mascot-core';
 import type {Behavior, Look, StateName, Unlock} from './mascot-core';
 import {NAME_MAX, MAX_IMG, opaqueBox, removeBackground, sanitizeName} from './mascot-core';
-import {PREFS_EVENT, View, effectiveLook, hideFor, isPremium, mascotPrefs, mascotStats, setMascotPrefs, syncBlocked, syncBlockedReason, todayHoliday} from './mascot';
+import {PREFS_EVENT, View, effectiveLook, everydayLook, hideFor, isPremium, mascotPrefs, mascotStats, setMascotPrefs, syncBlocked, syncBlockedReason, todayHoliday} from './mascot';
 import {MASCOT_CSS} from './mascot-css';
 
 const L: Record<string, string> = {
@@ -148,7 +148,7 @@ export function mascotSettingsView(focus = ''): HTMLElement {
     b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
   });
   PRESETS.forEach((pr, i) => {
-    const v = new View(effectiveLook({...look(), ...pr.look}));
+    const v = new View(everydayLook({...look(), ...pr.look}));
     v.el.classList.add('tzc-static');
     v.el.style.setProperty('--tzc-w', '58px');
     v.set('idle', true);
@@ -226,9 +226,12 @@ export function mascotSettingsView(focus = ''): HTMLElement {
     sec('Qancha harakat qilsin',
       choice<'low' | 'normal' | 'high'>([['low', 'Kam'], ['normal', 'O\'rtacha'], ['high', 'Ko\'p']], level,
         (v) => setB({intensity: v, speed: v === 'low' ? 0.8 : v === 'high' ? 1.15 : 1}))),
+    sec('Qachon ko\'rinsin',
+      choice<Behavior['where']>([['calm', 'Kerak paytda'], ['always', 'Doim']], () => beh().where, (v) => setB({where: v})),
+      hint('Kerak paytda: chatlar ro\'yxatida jim turadi, chat ichida esa faqat suhbatdoshning Tozachisi kelganda chiqadi. Doim: chat, profil, qidiruv va sozlamalarda ham yoningizda bo\'ladi, har bir ishga javob beradi.')),
     imgSec,
     sec('Erkinlik',
-      check('Ekranda sayr qilsin', 'Bo\'sh turganda chatlar ro\'yxati va yozish maydoni bo\'ylab o\'zi yurib turadi.', () => beh().roam, (v) => setB({roam: v}), 'spark'),
+      check('Ekranda sayr qilsin', 'Bo\'sh turganda ekran bo\'ylab o\'zi yurib turadi.', () => beh().roam, (v) => setB({roam: v}), 'spark'),
       hint('Shaxsiy chatda Tozachiga tegsangiz, «mehmonga borsin» bo\'limi chiqadi: u ekraningizdan chiqib, suhbatdosh telefoniga o\'tadi va tanlangan gapni aytib qaytadi.')),
     sec('Vaqtincha yashirish', hideBtns, hiddenNote),
     stickersSec(),
@@ -272,7 +275,7 @@ function stickersSec(): HTMLElement {
     if(drawn) return; drawn = true;
     try {
       const m = await import('./mascot-stickers');
-      const urls = await m.stickerPreviews(effectiveLook());
+      const urls = await m.stickerPreviews(everydayLook());
       grid.replaceChildren(...urls.map((u) => { const i = el('img') as HTMLImageElement; i.src = u; i.alt = ''; i.setAttribute('style', 'width:100%;aspect-ratio:1;border-radius:12px;background:var(--background-color,#f4f4f5)'); return i; }));
       const saved = m.savedPack();
       if(saved) showLink(saved.short);
@@ -284,7 +287,7 @@ function stickersSec(): HTMLElement {
     make.disabled = true;
     try {
       const m = await import('./mascot-stickers');
-      const short = await m.createPack(effectiveLook(), 'Tozachi', (i, n) => { status.textContent = `Yuklanmoqda: ${i}/${n}`; });
+      const short = await m.createPack(everydayLook(), 'Tozachi', (i, n) => { status.textContent = `Yuklanmoqda: ${i}/${n}`; });
       status.textContent = 'Tayyor! To\'plam Telegram\'da yaratildi.';
       showLink(short);
       window.dispatchEvent(new CustomEvent('tozachi', {detail: {type: 'success'}}));
