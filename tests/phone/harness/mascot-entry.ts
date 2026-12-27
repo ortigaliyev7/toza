@@ -9,6 +9,8 @@ const q = new URLSearchParams(location.search);
 const me = Number(q.get('me') || 1), peer = Number(q.get('peer') || (me === 1 ? 2 : 1));
 const NAMES: Record<number, string> = {1: 'Aziza', 2: 'Bekzod', 3: 'Guruh: Do\'stlar'};
 (rootScope as any).myId = me;
+// Yangi o'rnatishda Tozachi o'chiq; sinovlar uchun yoqilgan holda boshlaymiz (?yangi=1 — haqiqiy yangi o'rnatish)
+if(!q.get('yangi') && !localStorage.getItem('toza_mascot')) localStorage.setItem('toza_mascot', JSON.stringify({behavior: {on: true}}));
 
 // ---- tweb appImManager o'rnida: peer_changed
 const imListeners: ((c: any) => void)[] = [];
