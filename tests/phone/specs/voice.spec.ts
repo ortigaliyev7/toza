@@ -2,12 +2,26 @@
 import {test, expect, isTouch, shot, expectOnScreen, startRecording, finger, log, has} from './helpers';
 
 test('telefon to\'g\'ri taniladi (Kompyuter versiyasida ham)', async({tz}, info) => {
-  const phone = await tz.evaluate(() => (window as any).__tz.liveNeedsModel());
-  // telefonda yozish paytidagi matn brauzer tanishi bilan emas, qurilmadagi model bilan chiqishi kerak (#35)
-  expect(phone, `${info.project.name}: telefon deb tanilishi ${isTouch(info) ? 'kerak' : 'kerak emas'}`).toBe(isTouch(info));
+  const live = await tz.evaluate(() => (window as any).__tz.liveAvailable());
+  // telefonda yozish paytidagi matn o'chirilgan (#40): brauzer tanishi mikrofonni band qiladi, qurilmadagi model esa sekin va noto'g'ri
+  expect(live, `${info.project.name}: telefon deb tanilishi ${isTouch(info) ? 'kerak' : 'kerak emas'}`).toBe(!isTouch(info));
 });
 
-test('yozish: matn paneli va to\'lqin ekranda, telefonda mikrofon ikkinchi marta olinmaydi', async({tz}, info) => {
+test('telefonda yozish: to\'lqin bor, matn paneli yo\'q, mikrofon ikkinchi marta olinmaydi', async({tz}, info) => {
+  test.skip(!isTouch(info), 'faqat telefon');
+  const f = await startRecording(tz, info);
+  await expect(tz.locator('.tz-recblob'), 'mikrofon atrofidagi to\'lqin').toBeAttached();
+  await tz.waitForTimeout(800);
+  await expect(tz.locator('.tz-dict-rec')).toHaveCount(0);
+  expect(await tz.evaluate(() => (window as any).__sr.starts), 'brauzer tanishi ishga tushmasligi kerak (mikrofonni band qiladi)').toBe(0);
+  await shot(tz, info, 'yozish-telefon');
+  if(f) await f.up(); else await tz.locator('.btn-send').click();
+  await expect.poll(() => has(tz, 'voice-sent'), 'qo\'yib yuborilganda ovozli xabar ketishi kerak').toBe(true);
+  await expect(tz.locator('.tz-recblob')).toHaveCount(0);
+});
+
+test('yozish: matn paneli va to\'lqin ekranda', async({tz}, info) => {
+  test.skip(isTouch(info), 'telefonda yozish paytidagi matn yo\'q');
   const f = await startRecording(tz, info);
   const panel = tz.locator('.tz-dict-rec');
   await expect(panel).toBeVisible();
@@ -23,14 +37,7 @@ test('yozish: matn paneli va to\'lqin ekranda, telefonda mikrofon ikkinchi marta
   // to'lqin ovoz balandligiga qarab o'zgaradi (soxta mikrofon ovoz beradi)
   await expect.poll(() => tz.evaluate(() => Number(getComputedStyle(document.querySelector('.tz-recblob')!).getPropertyValue('--tz-lv')) || 0)).toBeGreaterThan(0);
 
-  if(isTouch(info)) {
-    await expect(panel).toContainText('Yuklab olish');
-    await tz.waitForTimeout(800);
-    const sr = await tz.evaluate(() => (window as any).__sr.starts);
-    expect(sr, 'telefonda brauzer tanishi ishga tushmasligi kerak (mikrofonni band qiladi)').toBe(0);
-  } else {
-    await expect(tz.locator('.tz-dcard')).toContainText('Salom dunyo');
-  }
+  await expect(tz.locator('.tz-dcard')).toContainText('Salom dunyo');
   await shot(tz, info, 'yozish-panel');
 
   if(f) await f.up(); else await tz.locator('.btn-send').click();
@@ -39,13 +46,9 @@ test('yozish: matn paneli va to\'lqin ekranda, telefonda mikrofon ikkinchi marta
   await expect(tz.locator('.tz-recblob')).toHaveCount(0);
 });
 
-test('yozish: «Yuborish» ovoz o\'rniga matn yuboradi (model bilan)', async({tz}, info) => {
-  const f = await startRecording(tz, info);
-  if(isTouch(info)) {
-    await f!.move(0, -120);                                        // qulflash: barmoqni olsak ham yozish davom etadi
-    await f!.up();
-    await tz.locator('.tz-dcard-act', {hasText: 'Yuklab olish'}).click();
-  }
+test('yozish: «Yuborish» ovoz o\'rniga matn yuboradi', async({tz}, info) => {
+  test.skip(isTouch(info), 'telefonda yozish paytidagi matn yo\'q');
+  await startRecording(tz, info);
   await expect(tz.locator('.tz-dcard')).toContainText('Salom dunyo', {timeout: 15_000});
   await shot(tz, info, 'yozish-matn');
   await tz.locator('.tz-dchip-main', {hasText: 'Yuborish'}).click();
@@ -82,6 +85,7 @@ test('bosib turib yozish: chapga surish bekor qiladi, qisqa bosish rejimni almas
 });
 
 test('til menyusi ekranga sig\'adi va tilni almashtiradi', async({tz}, info) => {
+  test.skip(isTouch(info), 'telefonda yozish paytidagi matn paneli yo\'q');
   const f = await startRecording(tz, info);
   await tz.locator('.tz-dict-rec .tz-dchip', {hasText: '⌃'}).click();
   const menu = tz.locator('.tz-dlang');

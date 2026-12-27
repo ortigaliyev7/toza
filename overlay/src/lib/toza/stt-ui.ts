@@ -6,7 +6,7 @@ import {icon} from './icons';
 import {LANGS, MODELS} from './stt-core';
 import type {SttEngine} from './stt-core';
 import {deleteModel, downloadModel, modelReady, setSttPrefs, sttPrefs, trialState} from './stt';
-import {dictSupported, liveNeedsModel} from './dict';
+import {dictSupported, liveAvailable, liveNeedsModel} from './dict';
 
 const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, any> = {}, ...kids: (Node | string)[]) => {
   const el = document.createElement(tag);
@@ -75,8 +75,9 @@ export function openSttSettings(needModel = false, back?: () => void) {
       info('shield', '100% maxfiy', 'Qurilmadagi model bilan ovoz hech qayerga yuborilmaydi: hammasi shu qurilmada qayta ishlanadi.'));
 
     const live = h('div', {className: 'tz-sec'},
-      sw('Yozib olish paytida matnga aylantirish', liveNeedsModel() ? 'Ovozli xabar o\'rniga matn yuborish imkonini beradi. Telefonda matnni shu qurilmadagi model chiqaradi (pastda bir marta yuklab oling).' : 'Ovozli xabar o\'rniga matn yuborish imkonini beradi: yozayotganda gapingiz tepada matn bo\'lib chiqadi.',
-        () => sttPrefs().live, (v) => setSttPrefs({live: v}), 'mic'),
+      sw('Yozib olish paytida matnga aylantirish', !liveAvailable() ? 'Hozircha faqat kompyuterda. Telefonda ovozli xabarni yuborgandan keyin «→A» bilan matnga aylantiring.' :
+        liveNeedsModel() ? 'Ovozli xabar o\'rniga matn yuborish imkonini beradi. Matnni shu qurilmadagi model chiqaradi (pastda bir marta yuklab oling).' : 'Ovozli xabar o\'rniga matn yuborish imkonini beradi: yozayotganda gapingiz tepada matn bo\'lib chiqadi.',
+        () => sttPrefs().live, (v) => setSttPrefs({live: v}), 'mic', !liveAvailable()),
       sw('Diktovka tugmasi', dictSupported() ? 'Yozish maydonida 🎙: bosing va gapiring, matn o\'zi yoziladi.' : 'Bu brauzerda nutqni tanish yo\'q (Chrome, Edge yoki Safari kerak).', () => sttPrefs().button, (v) => setSttPrefs({button: v}), 'edit', !dictSupported()),
       h('div', {className: 'tz-hint'}, '🎙 Diktovka tugmasini brauzerning nutqni tanish xizmati bajaradi (o\'zbek tili ham bor, internet kerak).'));
 

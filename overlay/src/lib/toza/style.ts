@@ -224,8 +224,6 @@ animation:tzglow 2.6s ease-in-out infinite;transition:box-shadow .12s linear}
 .tz-dcard-note:empty{display:none}
 .tz-dcard.tz-has .tz-dcard-note:not(:empty){margin-top:6px}
 .tz-dcard.tz-err .tz-dcard-note{color:var(--danger-color,#df3f40)}
-.tz-dcard-tag{margin-top:6px;font:500 11.5px/1 var(--font-regular,system-ui,sans-serif);color:var(--secondary-text-color,#aaa);opacity:.7}
-.tz-dcard-tag:empty{display:none}
 .tz-dcard-act{margin-inline-start:6px;border:0;border-radius:14px;height:32px;padding:0 14px;background:var(--primary-color,#3390ec);color:#fff;font:600 14px/1 var(--font-regular,system-ui,sans-serif);cursor:pointer}
 @media (prefers-reduced-motion:reduce){.tz-dcard,.tz-dict{animation:none}}
 .tz-dictbtn{color:var(--secondary-text-color,#707579)}
