@@ -1,5 +1,5 @@
 // Bosh ekrandagi (chatlar ro'yxati tepasida) ko'rinmas rejim tezkor tugmalari: yashirin o'qish, yashirin hikoya, offlayn.
-// tweb DOM: `#column-left .item-main > .sidebar-header` dan keyin qo'yiladi (tweb'ning o'z elementlariga tegmaydi).
+// tweb DOM: `#column-left .item-main > .main-search-row` (qidiruv qatori) dan keyin qo'yiladi (tweb'ning o'z elementlariga tegmaydi).
 import {icon} from './icons';
 import {ensureStyle} from './style';
 import {getFlags, setFlags} from './prefs';
@@ -56,7 +56,7 @@ export function mountQuickBar() {
   ensureStyle();
   window.addEventListener(FLAGS_EVENT, paint);
   const place = () => {
-    const header = document.querySelector('#column-left .item-main > .sidebar-header');
+    const header = document.querySelector('#column-left .item-main > .main-search-row') || document.querySelector('#column-left .item-main > .sidebar-header');
     if(!header) return;
     if(bar && header.nextElementSibling === bar) return;
     bar ||= build();

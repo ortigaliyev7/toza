@@ -1,29 +1,29 @@
 diff --git a/src/components/chat/recording/chatRecording.ts b/src/components/chat/recording/chatRecording.ts
-index c034fb4..7e219dc 100644
+index ea97693f..122191da 100644
 --- a/src/components/chat/recording/chatRecording.ts
 +++ b/src/components/chat/recording/chatRecording.ts
-@@ -1206,6 +1206,8 @@ export default class ChatRecording {
-     // once the first frame is actually painted — revealing immediately would
-     // fade in a black circle while the camera spins up.
-     this.videoRecordingPanel?.startLivePreview(this.videoRecorder.stream);
+@@ -1403,6 +1403,8 @@ export default class ChatRecording {
+     if(this.videoRecorder.stream) {
+       this.videoRecordingPanel?.startLivePreview(this.videoRecorder.stream);
+     }
 +    // * Toza: the camera switch is laid over the round preview from outside
 +    document.dispatchEvent(new CustomEvent('toza-round-start', {detail: {recorder: this.videoRecorder, panel: this.videoRecordingPanel}}));
  
-     // Live waveform: tap the captured audio track through a throwaway
-     // AudioContext (MediaRecorder gives us no PCM). Mirror the voice flow —
+     this.setupVideoWaveform();
+ 
 diff --git a/src/helpers/videoRecorder/nativeVideoRecorder.ts b/src/helpers/videoRecorder/nativeVideoRecorder.ts
-index 8b2be75..e8f3efd 100644
+index 6f58ebe2..362d9b15 100644
 --- a/src/helpers/videoRecorder/nativeVideoRecorder.ts
 +++ b/src/helpers/videoRecorder/nativeVideoRecorder.ts
-@@ -27,6 +27,7 @@
- 
- import {IS_APPLE_MOBILE, IS_SAFARI} from '@environment/userAgent';
- import acquireStream, {StreamAcquisition} from '@lib/calls/helpers/acquireStream';
+@@ -13,6 +13,7 @@ import acquireStream, {StreamAcquisition} from '@lib/calls/helpers/acquireStream
+ import drawMediaCrop from '@helpers/canvas/drawMediaCrop';
+ import getCoverCrop from '@helpers/canvas/getCoverCrop';
+ import getMicrophoneConstraints from '@helpers/voiceRecorder/microphoneConstraints';
 +import getStream from '@lib/calls/helpers/getStream';
  
  export interface NativeVideoRecorderConfig {
-   // Square output dimensions written to the encoded file. 400 = the larger of
-@@ -302,6 +303,48 @@ export default class NativeVideoRecorder {
+   width?: number;
+@@ -239,6 +240,68 @@ export default class NativeVideoRecorder {
      this.onstart();
    }
  
@@ -35,40 +35,60 @@ index 8b2be75..e8f3efd 100644
 +  /**
 +   * Toza: turns to the other camera while recording. Only the video track of `stream` is swapped,
 +   * so the canvas pipeline, the microphone and the MediaRecorder go on as they were.
++   * Many phones cannot keep both cameras open: if the other one is refused while the first is on,
++   * the first is let go and the other asked again; if that fails too, the first one comes back.
 +   */
 +  public async tozaSwitchCamera(): Promise<'user' | 'environment'> {
-+    if(!this.stream) return this.config.facingMode;
-+    const next = this.config.facingMode === 'user' ? 'environment' : 'user';
-+    const video: MediaTrackConstraints = {
-+      width: {ideal: 720},
-+      height: {ideal: 720},
-+      frameRate: {ideal: this.config.frameRate}
++    const from = this.config.facingMode;
++    if(!this.stream) return from;
++    const next = from === 'user' ? 'environment' : 'user';
++    const open = async(facing: 'user' | 'environment') => {
++      const video: MediaTrackConstraints = {
++        width: {ideal: 720},
++        height: {ideal: 720},
++        frameRate: {ideal: this.config.frameRate}
++      };
++      try {
++        return await getStream({video: {...video, facingMode: {exact: facing}}, audio: false});
++      } catch{
++        return await getStream({video: {...video, facingMode: facing}, audio: false});
++      }
 +    };
-+    let fresh: MediaStream;
++    const dropCurrent = () => this.stream?.getVideoTracks().forEach((t) => {
++      this.stream?.removeTrack(t);
++      t.stop();
++    });
++
++    let fresh: MediaStream, facing: 'user' | 'environment' = next;
 +    try {
-+      fresh = await getStream({video: {...video, facingMode: {exact: next}}, audio: false});
++      fresh = await open(next);
 +    } catch{
-+      fresh = await getStream({video: {...video, facingMode: next}, audio: false});
++      if(!this.stream) return from;
++      dropCurrent();
++      try {
++        fresh = await open(next);
++      } catch{
++        fresh = await open(facing = from);
++      }
 +    }
++
 +    const track = fresh.getVideoTracks()[0];
++    // * the recording may have ended while the camera was being asked for
 +    if(!track || !this.stream) {
 +      fresh.getTracks().forEach((t) => t.stop());
 +      return this.config.facingMode;
 +    }
-+    this.stream.getVideoTracks().forEach((t) => {
-+      this.stream.removeTrack(t);
-+      t.stop();
-+    });
++    dropCurrent();
 +    this.stream.addTrack(track);
-+    this.config.facingMode = next;
++    this.config.facingMode = facing;
 +    this.config.videoDeviceId = undefined;
 +    if(this.drawVideo) {
 +      this.drawVideo.srcObject = this.stream;
 +      await this.drawVideo.play().catch(() => {});
 +    }
-+    return next;
++    return facing;
 +  }
 +
-   // Centre-crop the camera feed to a square and scale it into the output canvas.
    private drawCroppedFrame() {
      const v = this.drawVideo;
+     const ctx = this.canvasCtx;

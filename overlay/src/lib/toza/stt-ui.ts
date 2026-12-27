@@ -75,7 +75,7 @@ export function openSttSettings(needModel = false, back?: () => void) {
       info('shield', '100% maxfiy', 'Qurilmadagi model bilan ovoz hech qayerga yuborilmaydi: hammasi shu qurilmada qayta ishlanadi.'));
 
     const live = h('div', {className: 'tz-sec'},
-      sw('Yozib olish paytida matnga aylantirish', !liveAvailable() ? 'Hozircha faqat kompyuterda. Telefonda ovozli xabarni yuborgandan keyin «→A» bilan matnga aylantiring.' :
+      sw('Yozib olish paytida matnga aylantirish', !liveAvailable() ? 'Telefonda buni Telegram\'ning o\'z tanishi bajaradi: Sozlamalar → Transcription.' :
         liveNeedsModel() ? 'Ovozli xabar o\'rniga matn yuborish imkonini beradi. Matnni shu qurilmadagi model chiqaradi (pastda bir marta yuklab oling).' : 'Ovozli xabar o\'rniga matn yuborish imkonini beradi: yozayotganda gapingiz tepada matn bo\'lib chiqadi.',
         () => sttPrefs().live, (v) => setSttPrefs({live: v}), 'mic', !liveAvailable()),
       sw('Diktovka tugmasi', dictSupported() ? 'Yozish maydonida 🎙: bosing va gapiring, matn o\'zi yoziladi.' : 'Bu brauzerda nutqni tanish yo\'q (Chrome, Edge yoki Safari kerak).', () => sttPrefs().button, (v) => setSttPrefs({button: v}), 'edit', !dictSupported()),

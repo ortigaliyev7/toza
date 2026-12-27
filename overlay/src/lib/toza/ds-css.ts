@@ -116,6 +116,7 @@ ${F} .profile-content .sidebar-left-section{animation:tz-fade var(--tz-d-chat) e
 ${M} .toast{transform:translateY(10px) scale(.96);transition:opacity var(--tz-d-micro) ease-out,transform var(--tz-d-chat) var(--tz-spring)}
 ${M} .toast.is-visible{transform:none}
 html.tz-ds .tz-island{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99997;transform:translate(-50%,0);display:flex;align-items:center;gap:8px;height:34px;padding:0 14px 0 10px;border-radius:17px;background:var(--surface-color);color:var(--primary-text-color);box-shadow:var(--tz-sh-2),inset 0 0 0 .5px var(--tz-glass-line);font:600 13px/1 var(--font-regular);pointer-events:none;white-space:nowrap}
+body.is-left-column-shown .tz-island{visibility:hidden}
 html.tz-ds .tz-island[hidden]{display:flex;opacity:0;transform:translate(-50%,-16px) scale(.9)}
 ${M} .tz-island{transition:opacity var(--tz-d-micro) ease-out,transform var(--tz-d-chat) var(--tz-spring)}
 html.tz-ds .tz-island-spin{width:14px;height:14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--primary-color) 25%,transparent);border-top-color:var(--primary-color);animation:tz-spin .8s linear infinite}
