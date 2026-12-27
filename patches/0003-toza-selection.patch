@@ -1,18 +1,18 @@
 diff --git a/src/components/dialogsSelectionBase.ts b/src/components/dialogsSelectionBase.ts
-index 6b40f4b..aab4008 100644
+index 333f5064..7da178a5 100644
 --- a/src/components/dialogsSelectionBase.ts
 +++ b/src/components/dialogsSelectionBase.ts
-@@ -487,6 +487,9 @@ export abstract class DialogsSelectionBase<Action extends string = string> exten
+@@ -401,6 +401,9 @@ export abstract class DialogsSelectionBase<Action extends string = string> exten
      this.disposePlate = mounted.dispose;
-     this.header.after(this.plate);
+     this.header?.after(this.plate);
  
 +    // * Toza: the bar's own quick-select strip (by category) is laid under it from outside
 +    document.dispatchEvent(new CustomEvent('toza-selection', {detail: {selection: this, plate: this.plate, header: this.header, kind: this.countLangKey}}));
 +
-     // the bar is built and shown in one go, so the browser is made to look at it transparent first -
-     // without that it is born with the class already on and the fade has nothing to start from
-     void this.plate.offsetWidth; // reflow
-@@ -506,6 +509,33 @@ export abstract class DialogsSelectionBase<Action extends string = string> exten
+     // reflow, so the bar is first seen transparent and the fade has something to start from
+     void this.plate.offsetWidth;
+   }
+@@ -422,6 +425,33 @@ export abstract class DialogsSelectionBase<Action extends string = string> exten
      });
    }
  
@@ -43,6 +43,6 @@ index 6b40f4b..aab4008 100644
 +    this.setCount?.(this.length());
 +  }
 +
-   /** The bar follows the selection: the count is all it shows until the menu is opened */
    protected async updateContainer(forceSelection = false) {
      const count = this.length();
+     if(!count && !forceSelection) {

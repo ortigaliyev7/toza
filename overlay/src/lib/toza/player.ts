@@ -136,7 +136,7 @@ function snapshot(video: HTMLVideoElement, wrap: HTMLElement) {
     const c = document.createElement('canvas');
     c.width = video.videoWidth; c.height = video.videoHeight;
     if(!c.width) return;
-    c.getContext('2d').drawImage(video, 0, 0);
+    c.getContext('2d')!.drawImage(video, 0, 0);
     c.toBlob((blob) => {
       if(!blob) return;
       const a = document.createElement('a');

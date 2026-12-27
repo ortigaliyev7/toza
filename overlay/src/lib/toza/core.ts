@@ -56,7 +56,7 @@ export type Keys = {id: string; token: string; key: CryptoKey};
 export async function deriveKeys(code: string): Promise<Keys> {
   const norm = normalizeCode(code);
   if(!norm) throw new Error('bad_code');
-  const base = await crypto.subtle.importKey('raw', b32decode(norm), 'HKDF', false, ['deriveBits', 'deriveKey']);
+  const base = await crypto.subtle.importKey('raw', b32decode(norm) as BufferSource, 'HKDF', false, ['deriveBits', 'deriveKey']);
   const bits = (info: string) => crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: SALT, info: te.encode(info)}, base, 256);
   const key = await crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: SALT, info: te.encode('enc')}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
   return {id: hex(await bits('id')), token: hex(await bits('auth')), key};

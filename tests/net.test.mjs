@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {tierOf, videoCap, TierSmoother, FallbackTracker, FreezeDetector, looksSlow, packBackup, unpackBackup, backupKey, BackupError, isRuZone, relayOrigin, parseRelays, pickRoute, sharpCap, tooHeavy} from '../overlay/src/lib/toza/net-core.ts';
+import {tierOf, videoCap, TierSmoother, FallbackTracker, FreezeDetector, looksSlow, packBackup, unpackBackup, backupKey, BackupError, isRuZone, relayOrigin, parseRelays, pickRoute, sharpCap, tooHeavy, usableKbps, videoTier, gather, parseBad, parseTurn, RouteWatch} from '../overlay/src/lib/toza/net-core.ts';
+import {nextCamera, tozaFlipCamera} from '../overlay/src/lib/toza/call-cam.ts';
 
 test('aloqa darajasi', () => {
   assert.equal(tierOf({kbps: 2000, loss: 0, rtt: 60}), 'good');
-  assert.equal(tierOf({kbps: 700}), 'ok');
+  assert.equal(tierOf({kbps: 500}), 'ok');
   assert.equal(tierOf({kbps: 2000, loss: 8}), 'weak');
   assert.equal(tierOf({kbps: 80}), 'bad');
   assert.equal(tierOf({rtt: 900}), 'bad');
@@ -20,8 +21,9 @@ test('daraja tez pasayadi, sekin ko\'tariladi', () => {
   s.push('bad'); s.push('bad');
   assert.equal(s.tier, 'good');
   assert.equal(s.push('bad'), 'bad');
-  for(let i = 0; i < 7; i++) assert.equal(s.push('good'), 'bad');
-  assert.equal(s.push('good'), 'good');
+  // ko'tarilish: har 6 soniyada bir pog'ona
+  for(let i = 0; i < 5; i++) assert.equal(s.push('good'), 'bad');
+  assert.equal(s.push('good'), 'weak');
 });
 
 test('video qotsa ovozga o\'tadi, aloqa tiklansa qaytarishni taklif qiladi', () => {
@@ -127,4 +129,128 @@ test('Toza rejimi: tiniq video', () => {
   assert.equal(tooHeavy(Array(60).fill(16)), false);
   assert.equal(tooHeavy(Array(60).fill(70)), true);
   assert.equal(tooHeavy(Array(10).fill(70)), false);                // o'lchov yetarli emas
+});
+
+test('kanal bahosi faqat kanal to\'lganda hisobga olinadi', () => {
+  assert.equal(usableKbps(60, false), undefined);                    // faqat ovoz: past baho «zaif» degani emas
+  assert.equal(usableKbps(undefined, true), undefined);              // Firefox
+  assert.equal(usableKbps(150, true), 150);                          // cheklovsiz video: haqiqiy chegara
+  assert.equal(usableKbps(275, true, 280000), undefined);            // baho cheklovga yetib turibdi: kanal kengroq bo'lishi mumkin
+  assert.equal(usableKbps(130, true, 280000), 130);
+  assert.equal(tierOf({kbps: usableKbps(40, false), rtt: 60, loss: 0}), 'good');
+});
+
+test('uzoq server (katta rtt) video sifatini pasaytirmaydi', () => {
+  assert.equal(tierOf({kbps: 2000, rtt: 300}), 'ok');
+  assert.equal(videoTier({kbps: 2000, rtt: 300}), 'good');
+  assert.equal(videoTier({kbps: 2000, rtt: 900}), 'weak');           // navbat to'lib ketgan
+  assert.equal(videoTier({kbps: 100, rtt: 60}), 'bad');
+});
+
+test('cheklov ko\'tarilishi: barqaror aloqada sifat tepaga chiqadi, tor kanalda tebranmaydi', () => {
+  // kanal: haqiqiy kenglik; brauzer bahosi yuborilayotgan hajmdan ko'p oshmaydi
+  const run = (link, sec) => {
+    const s = new TierSmoother();
+    let cap = null; const seen = [];
+    for(let i = 0; i < sec; i++) {
+      const est = Math.min(link, cap ? cap.maxBitrate / 1000 : 2500);
+      cap = videoCap(s.push(videoTier({kbps: usableKbps(est, true, cap?.maxBitrate), loss: 0, rtt: 80})));
+      seen.push(s.tier);
+    }
+    return seen;
+  };
+  assert.equal(run(3000, 60).at(-1), 'good');
+  const mid = run(400, 120).slice(30);                                // 400 kbit/s kanal: bitta darajada turadi
+  assert.deepEqual([...new Set(mid)], ['ok']);
+  // yomon joydan chiqqach: oxirigacha tiklanadi
+  const s = new TierSmoother(); for(let i = 0; i < 5; i++) s.push('bad');
+  assert.equal(s.tier, 'bad');
+  for(let i = 0; i < 18; i++) s.push('good');
+  assert.equal(s.tier, 'good');
+});
+
+test('suhbatdosh videosi qotsa-yu, aloqa a\'lo bo\'lsa — o\'z kameramiz o\'chmaydi', () => {
+  const f = new FallbackTracker();
+  for(let i = 0; i < 30; i++) assert.equal(f.push('good', true, true), null);
+  const g = new FallbackTracker(); let act = null;
+  for(let i = 0; i < 6; i++) act = g.push('weak', true, true);
+  assert.equal(act, 'toAudio');
+});
+
+test('old/orqa kamera: keyingisini tanlash', () => {
+  assert.deepEqual(nextCamera('user', 'a', ['a', 'b']), {facing: 'environment'});
+  assert.deepEqual(nextCamera('environment', 'b', ['a', 'b', 'c']), {facing: 'user'});
+  assert.deepEqual(nextCamera(undefined, 'a', ['a', 'b']), {facing: 'user', deviceId: 'b'});   // kompyuter: keyingi veb-kamera
+  assert.deepEqual(nextCamera(undefined, 'b', ['a', 'b']), {facing: 'user', deviceId: 'a'});
+  assert.equal(nextCamera(undefined, 'a', ['a']), null);
+});
+
+test('old/orqa kamera: telefon bir vaqtda bitta kamera ochsa', async() => {
+  const cam = (facing) => ({stopped: false, stop() { this.stopped = true; }, label: '', getSettings: () => ({facingMode: facing, deviceId: facing})});
+  // ikkinchi kamera faqat birinchisi bo'shagach ochiladi
+  let t = cam('user');
+  let r = await tozaFlipCamera(t, async({facing}) => { if(!t.stopped) throw new Error('NotReadableError'); return facing; });
+  assert.deepEqual(r, {stream: 'environment', facing: 'environment'});
+  // orqa kamera umuman ochilmaydi: oldingisi qaytadi
+  t = cam('user');
+  r = await tozaFlipCamera(t, async({facing}) => { if(facing === 'environment') throw new Error('yo\'q'); return facing; });
+  assert.deepEqual(r, {stream: 'user', facing: 'user'});
+  // muammosiz telefon: eski kamera ochiq qoladi (callInstance o'zi yopadi), uzilish bo'lmaydi
+  t = cam('environment');
+  r = await tozaFlipCamera(t, async({facing}) => facing);
+  assert.equal(r.facing, 'user'); assert.equal(t.stopped, false);
+  // hech biri ochilmasa — xato
+  await assert.rejects(tozaFlipCamera(cam('user'), async() => { throw new Error('band'); }));
+});
+
+test('tez sinov: birinchi ishlagan ko\'prikdan keyin uzoq kutilmaydi', async() => {
+  const after = (ms, v) => new Promise((r) => setTimeout(() => r(v), ms));
+  const t0 = Date.now();
+  assert.deepEqual(await gather([after(20, 20), after(40, 40), after(1500, -1)], 60), [20, 40, -1]);
+  assert.ok(Date.now() - t0 < 700);
+  assert.deepEqual(await gather([after(10, -1), after(60, 60)], 20), [-1, 60]);     // birinchisi yiqildi: ikkinchisini kutamiz
+  assert.deepEqual(await gather([after(5, -1), Promise.reject(new Error('x'))], 20), [-1, -1]);
+  assert.deepEqual(await gather([], 20), []);
+});
+
+test('muzlagan ulanishni sezish', () => {
+  const w = new RouteWatch();
+  assert.equal(w.push(0, true, true), false);
+  assert.equal(w.push(1000, false, true), false);
+  assert.equal(w.push(12000, false, true), false);
+  assert.equal(w.push(13000, false, true), true);                    // 12 soniyadan beri ulanmayapti
+  assert.equal(w.push(14000, false, true), false);                   // qayta sanaydi
+  // qisqa uzilish: xato emas
+  const q = new RouteWatch();
+  q.push(0, true, true); q.push(1000, false, true);
+  assert.equal(q.push(5000, true, true), false); assert.equal(q.push(20000, true, true), false);
+  // bir daqiqada 4 marta uzildi: provayder muzlatyapti
+  const d = new RouteWatch(); let broken = false;
+  for(let i = 0; i < 4; i++) { d.push(i * 6000, true, true); broken = d.push(i * 6000 + 3000, false, true); }
+  assert.equal(broken, true);
+  // internet yo'q yoki ilova orqa fonda: hisoblanmaydi
+  const off = new RouteWatch();
+  for(let i = 0; i < 60; i++) assert.equal(off.push(i * 1000, false, false), false);
+  assert.equal(off.push(61000, false, true), false);
+});
+
+test('ishlamay qolgan yo\'llar ro\'yxati', () => {
+  assert.deepEqual(parseBad('{"":2000,"1":500,"x":"y"}', 1000), {'': 2000});
+  assert.deepEqual(parseBad('buzuq', 0), {});
+  assert.deepEqual(parseBad(null, 0), {});
+  // to'g'ridan yo'l muzlagan (direct = -1) — O'zbekistonda ham ko'prik
+  assert.equal(pickRoute({mode: 'auto', current: '', ru: false, direct: -1, relays: [{url: '1', ms: 200}]}), '1');
+  assert.equal(backupKey('toza_route_bad'), false);
+  assert.equal(backupKey('toza_route_turn'), false);
+});
+
+test('ko\'prikning qo\'ng\'iroq serveri (turn.json)', () => {
+  const now = 1_000_000_000_000, exp = 1_000_040_000;
+  const good = {urls: ['turn:r.uz:3478?transport=udp', 'turns:r.uz:5349?transport=tcp'], username: exp + ':toza', credential: 'x', exp};
+  assert.deepEqual(parseTurn(JSON.stringify(good), 'r.uz', now), good);
+  assert.deepEqual(parseTurn(good, 'r.uz:8443', now), good);                                  // ko'prik boshqa portda
+  assert.equal(parseTurn({...good, exp: 999_999_999}, 'r.uz', now), null);                    // eskirgan
+  assert.equal(parseTurn({...good, urls: ['turn:evil.com:3478']}, 'r.uz', now), null);        // begona manzil
+  assert.equal(parseTurn('<html>', 'r.uz', now), null);
+  assert.equal(parseTurn({urls: 5}, 'r.uz', now), null);
 });

@@ -72,8 +72,7 @@ self.onmessage = async ({data}) => {
 };`;
 
 let worker: Worker | undefined, seq = 0;
-/** Model qayerda ishlayapti: 'webgpu' yoki 'wasm' (yozish panelidagi kichik yozuv uchun). */
-export let sttDevice = '';
+
 const waiting = new Map<number, {resolve: (v: any) => void; reject: (e: any) => void; progress?: (l: number, t: number) => void}>();
 function getWorker() {
   if(worker) return worker;
@@ -83,7 +82,6 @@ function getWorker() {
     const w = waiting.get(data.id); if(!w) return;
     if(data.type === 'progress') { w.progress?.(data.loaded, data.total); return; }
     waiting.delete(data.id);
-    if(data.dev) sttDevice = data.dev;
     data.type === 'error' ? w.reject(new Error(data.error)) : w.resolve(data.text ?? '');
   };
   worker.onerror = (e) => { for(const w of waiting.values()) w.reject(new Error(e.message || 'model kutubxonasi yuklanmadi (cdn.jsdelivr.net ochilmadi)')); waiting.clear(); worker?.terminate(); worker = undefined; };
@@ -180,6 +178,25 @@ async function viaTelegram(message: any): Promise<boolean> {
     }
     return false;
   }
+}
+
+/**
+ * Telegram'ning o'z qurilmadagi modeli (tweb, 2026-12) bizning tilni biladimi: bilsa ish o'shanga beriladi (tez va bepul).
+ * Aks holda (masalan, o'zbekcha yo'q bo'lsa) Toza yo'li qoladi: Telegram'ning bepul urinishlari, keyin Whisper.
+ * Foydalanuvchi Toza sozlamasida «Faqat Telegram» yoki «Faqat shu qurilmada»ni tanlagan bo'lsa, shu tanlov ustun.
+ */
+export async function tozaOwnsTranscription(): Promise<boolean> {
+  const p = sttPrefs();
+  if(p.engine !== 'auto') return true;
+  try {
+    const [{resolveTranscriptionRoute}, {getDictationModelLanguages}] = await Promise.all([
+      import('@lib/dictation/messageTranscription'), import('@lib/dictation/dictationEngine')
+    ]);
+    const premium = !!(rootScope as any).getPremium?.();
+    if(await resolveTranscriptionRoute(premium) !== 'device') return true;
+    const langs: string[] = getDictationModelLanguages();
+    return p.lang === 'auto' ? !langs.length : !langs.includes(p.lang);
+  } catch{ return true; }
 }
 
 /**

@@ -302,6 +302,12 @@ test('ikki foydalanuvchi: internet uzilganda kutadi, tiklanganda qayta salomlash
 });
 
 // ---------------------------------------------------------------- qo'shimchalar
+/** Gap pufakchasi ekranga to'liq sig'adi (oldin matn boshi chetda kesilib qolardi). */
+const sayFits = (p: Page) => expect.poll(() => p.evaluate(() => {
+  const r = document.querySelector('.tzc-say.on')?.getBoundingClientRect();
+  return !!r && r.left >= 0 && r.right <= innerWidth;
+}), {timeout: 3000}).toBe(true);
+
 test('kunlik kayfiyat: tanlangan kayfiyat yuzda qoladi, belgisi ko\'rinadi', async({tz: p}, info) => {
   await stateIs(p, 'idle');
   await p.locator('.tzc-actor').first().click();
@@ -309,6 +315,7 @@ test('kunlik kayfiyat: tanlangan kayfiyat yuzda qoladi, belgisi ko\'rinadi', asy
   await p.locator('.tzc-sheet .tzc-chip', {hasText: /Xursand$/}).click();
   await expect(p.locator('.tzc-actor .tzc-mood')).toHaveText('😊');
   await expect(p.locator('.tzc-say.on')).toContainText('Bugungi kayfiyatim');
+  await sayFits(p);
   await stateIs(p, 'idle');
   expect((await snap(p)).mine.face).toBe('happy');
   await shot(p, info, 'tozachi-kayfiyat');
@@ -320,9 +327,11 @@ test('tozalash yordamchisi: supuradi va nechta tozalanganini aytadi; yutuq hisob
   await stateIs(p, 'cleanup');
   await expect(p.locator('.tzc-say.on')).toContainText('Tozalayapman');
   await expect(p.locator('.tzc-say.on')).toContainText('60 ta kontakt', {timeout: 5000});
+  await sayFits(p);
   await shot(p, info, 'tozachi-tozaladi');
   // 50 tadan ko'p tozalandi → «🧹» yutug'i ochiladi
   await expect(p.locator('.tzc-say.on')).toContainText('Yutuq', {timeout: 5000});
+  await sayFits(p);
 });
 
 test('ovozli xabar: og\'iz ovoz balandligiga qarab ochiladi', async({tz: p}) => {

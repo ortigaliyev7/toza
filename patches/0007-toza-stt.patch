@@ -1,53 +1,66 @@
 diff --git a/src/components/audioTranscription.tsx b/src/components/audioTranscription.tsx
-index 93f4d7f..0814138 100644
+index bc0f370a..ee419780 100644
 --- a/src/components/audioTranscription.tsx
 +++ b/src/components/audioTranscription.tsx
-@@ -12,6 +12,7 @@ import anchorCallback from '@helpers/dom/anchorCallback';
- import A11yButton from '@components/a11yButton';
- import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
- import changeBubble from '@components/chat/changeBubble';
-+import {tozaTranscribe} from '@lib/toza/stt';
+@@ -25,6 +25,7 @@ import type {TranscriptionRoute} from '@lib/dictation/messageTranscription';
+ import type {AppManagers} from '@lib/managers';
+ import {getModelDownloadText} from '@components/chat/dictation/modelDownloadText';
+ import {resolveMessageTranscriptionRoute} from '@components/transcriptionRoute';
++import {tozaOwnsTranscription, tozaTranscribe} from '@lib/toza/stt';
  
+ export type TranscriptionStatus = 'idle' | 'loading' | 'transcribed';
  
- /**
-@@ -192,6 +193,12 @@ export default function createAudioTranscription(options: {
-       return;
-     }
- 
-+    // Toza: Premium'siz ham — Telegram'ning bepul urinishlari, so'ng shu qurilmadagi model (lib/toza/stt.ts)
-+    if(tozaTranscribe(message, () => setState('status', 'idle'))) {
-+      setState('status', 'loading');
-+      return;
-+    }
-+
-     if(!rootScope.getPremium()) {
-       toastNew({
-         langPackKey: 'AudioAndVideoTranscription.PremiumAlert',
+@@ -313,6 +314,11 @@ export default function createAudioTranscription(options: {
+     try {
+       [message, transcription] = await Promise.all([whenSent(getMessage()), import('@lib/dictation/messageTranscription')]);
+       if(message) storedText = await getStoredText(message, managers);
++      // * Toza: without Premium too - Telegram's free tries, then the model on this device (lib/toza/stt.ts), unless Telegram's own model knows the language
++      if(message && !storedText && await tozaOwnsTranscription() && options.middleware()) {
++        askedRoute = 'cloud';
++        if(tozaTranscribe(message, settleUnanswered)) return;
++      }
+       if(message && !storedText) route = await resolveMessageTranscriptionRoute(isPremium, options.middleware);
+     } catch{} finally {
+       isAsking = false;
 diff --git a/src/components/chat/recording/chatRecording.ts b/src/components/chat/recording/chatRecording.ts
-index 7e219dc..08f764d 100644
+index 122191da..1ad37035 100644
 --- a/src/components/chat/recording/chatRecording.ts
 +++ b/src/components/chat/recording/chatRecording.ts
-@@ -14,6 +14,7 @@ import {ChatType} from '../chatType';
- import opusDecodeController from '@lib/opusDecodeController';
- import VoiceWaveformAnalyser from '@helpers/voiceWaveformAnalyser';
+@@ -13,6 +13,7 @@ import VoiceWaveformAnalyser from '@helpers/voiceWaveformAnalyser';
  import LiveWaveformAnalyser from '@helpers/voiceRecorder/liveWaveformAnalyser';
-+import {tozaRecStart, tozaRecStop} from '@lib/toza/dict';
+ import getMicrophoneConstraints from '@helpers/voiceRecorder/microphoneConstraints';
+ import startAudioContext from '@helpers/startAudioContext';
++import {tozaLiveOn, tozaRecStart, tozaRecStop} from '@lib/toza/dict';
  import NativeVoiceRecorder, {isNativeVoiceRecorderSupported} from '@helpers/voiceRecorder/nativeVoiceRecorder';
  import NativeVideoRecorder, {isNativeVideoRecorderSupported} from '@helpers/videoRecorder/nativeVideoRecorder';
  import VoiceRecordingPanel from '@components/chat/voiceRecording/voiceRecordingPanel';
-@@ -836,6 +837,7 @@ export default class ChatRecording {
-     if(value) this.input.setMessageInputExpanded(false);
+@@ -1084,6 +1085,7 @@ export default class ChatRecording {
  
      this.active = value;
+     if(value) this.recordStopRequested = false;
 +    if(!value) try { tozaRecStop(); } catch(e) {}
      this.input.inputState.set({isRecording: value});
      this.input.setShrinking(this.active, ['is-recording']);
      this.input.onRecordingChange(value);
-@@ -1101,6 +1103,7 @@ export default class ChatRecording {
-       this.liveWaveformAnalyser.onpeak = (peak) => {
+@@ -1308,8 +1310,11 @@ export default class ChatRecording {
          this.voiceRecordingPanel?.pushPeak(peak);
+         this.liveText?.setLevel(peak);
        };
 +      try { tozaRecStart(sourceNode); } catch(e) {} // Toza: diktovka va yozish animatsiyasi
  
+-      void this.startLiveText(sourceNode);
++      // * Toza: where its own live text is on (a computer) the two cards would sit on one another
++      if(tozaLiveOn()) this.recorder.dropKeptSamples?.();
++      else void this.startLiveText(sourceNode);
        this.startRecordingTimerLoop();
-     }).catch((e: Error) => {
+     }).catch((e: Error) => ChatRecording.onRecordingStartFailed(this, e));
+   }
+@@ -1579,7 +1584,7 @@ export default class ChatRecording {
+   }
+ 
+   private prewarmLiveText() {
+-    if(!this.canHaveLiveText()) return;
++    if(!this.canHaveLiveText() || tozaLiveOn()) return;
+     void import('@components/chat/dictation/liveText').then(({prewarmLiveText}) => prewarmLiveText());
+   }
+ 

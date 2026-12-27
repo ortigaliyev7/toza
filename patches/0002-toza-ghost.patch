@@ -1,48 +1,143 @@
+diff --git a/src/components/chat/bubbles.ts b/src/components/chat/bubbles.ts
+index 46106876..e6baecdc 100644
+--- a/src/components/chat/bubbles.ts
++++ b/src/components/chat/bubbles.ts
+@@ -7091,7 +7091,7 @@ export default class ChatBubbles {
+         );
+ 
+         if(dialog?.pFlags.unread_mark) {
+-          this.managers.appMessagesManager.markDialogUnread({peerId, monoforumThreadId: this.chat.monoforumThreadId, read: true});
++          this.managers.appMessagesManager.markDialogUnread({peerId, monoforumThreadId: this.chat.monoforumThreadId, read: true, tozaAuto: true});
+         }
+       }
+     }).catch((err) => {
 diff --git a/src/components/dialogsContextMenu.ts b/src/components/dialogsContextMenu.ts
-index 9e99a34..e006a8b 100644
+index 7ea7f1cb..90c6b763 100644
 --- a/src/components/dialogsContextMenu.ts
 +++ b/src/components/dialogsContextMenu.ts
-@@ -651,7 +651,7 @@ export default class DialogsContextMenu {
+@@ -676,7 +676,7 @@ export default class DialogsContextMenu {
        if(!this.threadId) {
          managers.appMessagesManager.markDialogUnread({peerId, read: true});
        } else {
 -        managers.appMessagesManager.readHistory({peerId, maxId: dialog.top_message, threadId: this.threadId});
-+        managers.appMessagesManager.readHistory({peerId, maxId: dialog.top_message, threadId: this.threadId, force: true});
++        managers.appMessagesManager.readHistory({peerId, maxId: dialog.top_message, threadId: this.threadId, force: true, tozaForce: true});
        }
      } else if(!this.threadId) {
        managers.appMessagesManager.markDialogUnread({peerId});
+diff --git a/src/components/popups/chatPreview.tsx b/src/components/popups/chatPreview.tsx
+index abd8ba5c..a78ac6cb 100644
+--- a/src/components/popups/chatPreview.tsx
++++ b/src/components/popups/chatPreview.tsx
+@@ -249,7 +249,7 @@ export default function showChatPreviewPopup(options: ChatPreviewOptions): void
+           } else {
+             const topMessage = (dialog as any).top_message;
+             if(topMessage) {
+-              managers.appMessagesManager.readHistory({peerId: options.peerId, maxId: topMessage, threadId: options.threadId});
++              managers.appMessagesManager.readHistory({peerId: options.peerId, maxId: topMessage, threadId: options.threadId, tozaForce: true});
+             }
+           }
+         } else if(!options.threadId) {
 diff --git a/src/lib/appManagers/appMessagesManager.ts b/src/lib/appManagers/appMessagesManager.ts
-index af7e961..6329c03 100644
+index 8281f972..69d863d1 100644
 --- a/src/lib/appManagers/appMessagesManager.ts
 +++ b/src/lib/appManagers/appMessagesManager.ts
-@@ -129,6 +129,7 @@ import getFolderPinLimitType from '@appManagers/utils/dialogs/getFolderPinLimitT
- // TODO: если удалить диалог находясь в папке, то он не удалится из папки и будет виден в настройках
+@@ -130,6 +130,7 @@ import StreamedMessageDrafts, {StreamedMessageDraft, StreamedMessageDraftContent
+ import GramTransferDrafts, {GramTransferDraftContent, WALLET_FIRST_GRAMS_SUGGESTION} from '@lib/wallet/transferMessages';
+ import getFolderPinLimitType from '@appManagers/utils/dialogs/getFolderPinLimitType';
+ import LocalTranscriptions, {LocalTranscription, LocalTranscriptionsRecords} from '@appManagers/utils/messages/localTranscriptions';
++import {tozaFlags} from '@lib/toza/flags';
  
  const DO_NOT_READ_HISTORY = false;
-+import {tozaFlags} from '@lib/toza/flags';
  const DO_NOT_SEND_MESSAGES = false;
- const SEND_MESSAGES_TO_PAID_QUEUE = false;
- const DO_NOT_DELETE_MESSAGES = false;
-@@ -10125,6 +10126,9 @@ export class AppMessagesManager extends AppManager {
+@@ -515,13 +516,17 @@ type ReadHistoryArgs = {
+   maxId?: number,
+   threadId?: number,
+   monoforumThreadId?: PeerId,
+-  force?: boolean
++  force?: boolean,
++  /** Toza: the person asked for it, so it is sent in the ghost mode too (`force` is also what the chat itself passes on its way) */
++  tozaForce?: boolean
+ };
+ 
+ type MarkDialogUnreadArgs = {
+   peerId: PeerId,
+   read?: boolean,
+-  monoforumThreadId?: PeerId
++  monoforumThreadId?: PeerId,
++  /** Toza: opening the chat asked for it, not the person: the ghost mode sends no read for it */
++  tozaAuto?: boolean
+ };
+ 
+ type FlushHistoryArgs = {
+@@ -9086,7 +9091,7 @@ export class AppMessagesManager extends AppManager {
+     }
+   }
+ 
+-  public async markDialogUnread({peerId, read, monoforumThreadId}: MarkDialogUnreadArgs) {
++  public async markDialogUnread({peerId, read, monoforumThreadId, tozaAuto}: MarkDialogUnreadArgs) {
+     const dialog = monoforumThreadId ?
+       this.monoforumDialogsStorage.getDialogByParent(peerId, monoforumThreadId) :
+       this.getDialogOnly(peerId);
+@@ -9103,7 +9108,7 @@ export class AppMessagesManager extends AppManager {
+       // a forum shown as topics is never marked unread: only an unread mark set elsewhere on one with no unread topic left goes on, to be cleared
+       if(folder.unreadPeerIds.size || !dialog.pFlags.unread_mark) {
+         for(const topicId of folder.unreadPeerIds) {
+-          this.readForumTopic(peerId, topicId);
++          this.readForumTopic(peerId, topicId, tozaAuto);
+         }
+         return;
+       }
+@@ -9116,7 +9121,8 @@ export class AppMessagesManager extends AppManager {
+         peerId,
+         monoforumThreadId,
+         maxId: dialog.top_message,
+-        force: true
++        force: true,
++        tozaForce: !tozaAuto
+       });
+       if(!dialog.pFlags.unread_mark) {
+         return promise;
+@@ -9236,12 +9242,12 @@ export class AppMessagesManager extends AppManager {
+     return getTopicsActions(states);
+   }
+ 
+-  private readForumTopic(peerId: PeerId, topicId: number) {
++  private readForumTopic(peerId: PeerId, topicId: number, tozaAuto?: boolean) {
+     const topic = this.dialogsStorage.getForumTopic(peerId, topicId);
+     if(!topic) {
+       return Promise.resolve();
+     }
+-    return this.readHistory({peerId, maxId: topic.top_message, threadId: topicId, force: true});
++    return this.readHistory({peerId, maxId: topic.top_message, threadId: topicId, force: true, tozaForce: !tozaAuto});
+   }
+ 
+   public readTopics({peerId, topicIds}: {peerId: PeerId, topicIds: number[]}) {
+@@ -10014,11 +10020,14 @@ export class AppMessagesManager extends AppManager {
+     }
+   }
+ 
+-  public readHistory({peerId, maxId = 0, threadId, monoforumThreadId, force = false}: ReadHistoryArgs) {
++  public readHistory({peerId, maxId = 0, threadId, monoforumThreadId, force = false, tozaForce}: ReadHistoryArgs) {
+     if(DO_NOT_READ_HISTORY) {
        return Promise.resolve();
      }
  
 +    // * Toza: ko'rinmas rejimda faqat mahalliy o'qiladi, serverga «o'qildi» yuborilmaydi (foydalanuvchi o'zi «O'qilgan deb belgilash» bossa — yuboriladi)
-+    const tozaLocalOnly = tozaFlags.noRead && !force;
++    const tozaLocalOnly = tozaFlags.noRead && !tozaForce;
 +
      if(maxId && (
        this.isEphemeralMessageId(maxId) ||
        this.isEphemeralMessage(this.getMessageByPeer(peerId, maxId))
-@@ -10181,7 +10185,7 @@ export class AppMessagesManager extends AppManager {
-     // user can scroll into messages whose mid <= a previously-read maxId
-     // (e.g. messages loaded later, or scrolling up after a fast jump to bottom).
-     // Without this, the unread counter "freezes" mid-scroll on high-volume chats.
--    const skipServerCall = historyStorage.triedToReadMaxId >= maxId || !!historyStorage.readPromise;
-+    const skipServerCall = tozaLocalOnly || historyStorage.triedToReadMaxId >= maxId || !!historyStorage.readPromise;
+@@ -10066,7 +10075,7 @@ export class AppMessagesManager extends AppManager {
+     const historyStorage = this.getHistoryStorage(peerId, threadId || monoforumThreadId);
  
-     let apiPromise: Promise<any>;
+     // only the server call may be redundant when `triedToReadMaxId >= maxId`: the local apply must always run, or the unread counter freezes mid-scroll
+-    const skipServerCall = (historyStorage.triedToReadMaxId !== undefined && historyStorage.triedToReadMaxId >= maxId) || !!historyStorage.readPromise;
++    const skipServerCall = tozaLocalOnly || (historyStorage.triedToReadMaxId !== undefined && historyStorage.triedToReadMaxId >= maxId) || !!historyStorage.readPromise;
+ 
+     let apiPromise: Promise<any> | undefined;
      if(monoforumThreadId) {
-@@ -10543,7 +10547,7 @@ export class AppMessagesManager extends AppManager {
+@@ -10412,7 +10421,7 @@ export class AppMessagesManager extends AppManager {
    }
  
    public readMessages(peerId: PeerId, msgIds: number[]) {
@@ -51,7 +146,7 @@ index af7e961..6329c03 100644
        return Promise.resolve();
      }
  
-@@ -15227,6 +15231,10 @@ export class AppMessagesManager extends AppManager {
+@@ -15235,6 +15244,10 @@ export class AppMessagesManager extends AppManager {
      force?: boolean,
      threadId?: number
    ): Promise<boolean> {
@@ -59,14 +154,14 @@ index af7e961..6329c03 100644
 +      return false;
 +    }
 +
-     threadId = this.getTypingThreadId(peerId, threadId);
+     threadId = this.getForumThreadId(peerId, threadId);
  
      const key = this.getTypingKey(peerId, threadId);
 diff --git a/src/lib/appManagers/appStoriesManager.ts b/src/lib/appManagers/appStoriesManager.ts
-index e6ab5ee..37e1be4 100644
+index 2c6cca56..fc525743 100644
 --- a/src/lib/appManagers/appStoriesManager.ts
 +++ b/src/lib/appManagers/appStoriesManager.ts
-@@ -27,6 +27,7 @@ import StoriesCacheType from '@appManagers/utils/stories/cacheType';
+@@ -25,6 +25,7 @@ import StoriesCacheType from '@appManagers/utils/stories/cacheType';
  import insertStory from '@appManagers/utils/stories/insertStory';
  import {makeStoryLink} from '@appManagers/utils/stories/storyLink';
  import canPollPeerStories, {PEER_STORIES_POLL_INTERVAL} from '@appManagers/utils/stories/canPollPeerStories';
@@ -74,7 +169,7 @@ index e6ab5ee..37e1be4 100644
  
  type MyStoryItem = Exclude<StoryItem, StoryItem.storyItemDeleted>;
  
-@@ -1970,7 +1971,7 @@ export default class AppStoriesManager extends AppManager {
+@@ -1880,7 +1881,7 @@ export default class AppStoriesManager extends AppManager {
        max_id: maxId
      });
  
@@ -83,7 +178,7 @@ index e6ab5ee..37e1be4 100644
        return;
      }
  
-@@ -1984,6 +1985,10 @@ export default class AppStoriesManager extends AppManager {
+@@ -1894,6 +1895,10 @@ export default class AppStoriesManager extends AppManager {
    }
  
    public incrementStoryViews(peerId: PeerId, ids: StoryItem['id'][]) {
@@ -95,19 +190,19 @@ index e6ab5ee..37e1be4 100644
        method: 'stories.incrementStoryViews',
        params: {
 diff --git a/src/lib/appManagers/appUsersManager.ts b/src/lib/appManagers/appUsersManager.ts
-index 670d479..f4e305f 100644
+index b034a6bb..adf45be6 100644
 --- a/src/lib/appManagers/appUsersManager.ts
 +++ b/src/lib/appManagers/appUsersManager.ts
-@@ -33,6 +33,8 @@ import MTProtoMessagePort from '@lib/mainWorker/mainMessagePort';
- import pause from '@helpers/schedulers/pause';
- import createSerializedQueue from '@helpers/createSerializedQueue';
+@@ -38,6 +38,8 @@ import createSerializedQueue from '@helpers/createSerializedQueue';
+ import makeError from '@helpers/makeError';
  import type {State} from '@config/state';
+ import {oneDayInSeconds} from '@lib/constants';
 +import {tozaFlags} from '@lib/toza/flags';
 +import type {TozaFlags} from '@lib/toza/flags';
  
  export type User = MTUser.user;
  const TOP_PEER_TYPES = ['correspondents', 'bots_inline', 'bots_app', 'bots_guestchat'] as const;
-@@ -1534,7 +1536,16 @@ export class AppUsersManager extends AppManager {
+@@ -1519,7 +1521,16 @@ export class AppUsersManager extends AppManager {
      }
    }
  
@@ -121,10 +216,10 @@ index 670d479..f4e305f 100644
 +
    public updateMyOnlineStatus(offline: boolean) {
 +    offline ||= tozaFlags.noOnline;
-     // * an account a tab has just switched to may not have loaded itself yet
      const self = this.getSelf();
      self && this.setUserStatus(self.id, offline);
-@@ -1632,6 +1643,14 @@ export class AppUsersManager extends AppManager {
+     return this.apiManager.invokeApiSingle('account.updateStatus', {offline});
+@@ -1604,6 +1615,14 @@ export class AppUsersManager extends AppManager {
      });
    }
  

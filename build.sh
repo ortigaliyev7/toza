@@ -2,7 +2,7 @@
 # Telegram Web K ni aniq versiyada yuklab, overlay va rebrending (Toza) qo'yib yig'adi. Natija: dist/
 set -euo pipefail
 cd "$(dirname "$0")"
-TWEB_REF="${TWEB_REF:-2e4bbb52b6aec5e95ee32e5c2882c1f05de32200}"      # 2026-11-11
+TWEB_REF="${TWEB_REF:-d738cc3564703c9073ecb2dbba82802530e76e35}"      # 2026-12-25
 SRC=".src"
 [ -f .env.local ] && set -a && . ./.env.local && set +a
 : "${VITE_API_ID:?VITE_API_ID kerak (.env.example)}"

@@ -25,6 +25,8 @@ import {startDictation} from './dict';
 import {startMobileNav} from './mobile';
 import {startCallBoost} from './calls';
 import {startNet} from './net';
+import {startCallNet} from './call-net';
+import {currentPeer, trackPeer} from './peer';
 
 const LS_CODE = 'toza_code';
 const LS_ON = 'toza_on';
@@ -224,7 +226,7 @@ async function capture(m: any, announce = false) {
   let st: string | void = undefined;
   if(inc.text || inc.kind) st = await archive.capture(inc).catch(() => undefined);
   if(st === 'edited') scheduleGhosts(300);                                    // xabar ostidagi tahrir tarixi yangilansin
-  if(st === 'edited' && before !== undefined && before !== inc.text) peerTitle(inc.peerId).then((who) => pushAlert({kind: 'edited', who, text: inc.text, old: before}));
+  if(st === 'edited' && before !== undefined && before !== inc.text) peerTitle(String(inc.peerId)).then((who) => pushAlert({kind: 'edited', who, text: inc.text, old: before}));
   if(watching()) captureMedia(m, inc);
 }
 
@@ -305,16 +307,18 @@ function scheduleGhosts(delay = 500) {
 export function refreshGhosts() { scheduleGhosts(200); updateBadge(); }
 
 // ---- Ochiq chatdagi o'chirilgan xabarlar belgisi: bosilsa shu chatning o'chirilganlari ro'yxati ochiladi
-let currentPeer = '';
 let badgeEl: HTMLElement | null = null;
 async function updateBadge() {
   try {
-    const n = watching() && isPaid() && currentPeer && chatEnabled(currentPeer) ? (await peerRecords(currentPeer)).filter((m) => m.deleted).length : 0;
+    const peer = currentPeer();
+    const n = watching() && isPaid() && peer && chatEnabled(peer) ? (await peerRecords(peer)).filter((m) => m.deleted).length : 0;
+    if(peer !== currentPeer()) return;                                              // o'qilguncha chat almashdi: yangisi o'zi chizadi
     if(!n) { badgeEl?.remove(); badgeEl = null; return; }
     if(!badgeEl) {
       badgeEl = document.createElement('button');
+      badgeEl.className = 'tz-chatfloat';
       badgeEl.setAttribute('style', 'position:fixed;top:66px;right:12px;z-index:1000;border:0;border-radius:99px;padding:6px 12px;font:600 12px system-ui,sans-serif;color:#fff;background:#e8860c;box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;');
-      badgeEl.onclick = () => { const p = currentPeer; import('./ui').then((m) => m.openTozaBackup({peerId: p})); };
+      badgeEl.onclick = () => { const p = currentPeer(); import('./ui').then((m) => m.openTozaBackup({peerId: p})); };
       document.body.append(badgeEl);
     }
     badgeEl.textContent = `O'chirilgan: ${n}`;
@@ -326,7 +330,7 @@ async function onKeyword(m: any) {
   if(!keywordsOn() || !m || m._ !== 'message' || m.pFlags?.out || !m.message) return;
   const hit = matchKeyword(m.message, keywords());
   if(!hit) return;
-  if(!document.hidden && currentPeer === String(m.peerId)) return;                 // shu chat ochiq turibdi
+  if(!document.hidden && currentPeer() === String(m.peerId)) return;                 // shu chat ochiq turibdi
   const who = await peerTitle(String(m.peerId));
   notice(`🔔 ${who}`, `«${hit}»: ${m.message.length > 140 ? m.message.slice(0, 139) + '…' : m.message}`);
 }
@@ -335,12 +339,13 @@ async function onKeyword(m: any) {
 let readBtn: HTMLElement | null = null;
 export async function updateReadButton() {
   try {
-    if(!getFlags().noRead || !currentPeer) { readBtn?.remove(); readBtn = null; return; }
+    if(!getFlags().noRead || !currentPeer()) { readBtn?.remove(); readBtn = null; return; }
     if(!readBtn) {
       readBtn = document.createElement('button');
+      readBtn.className = 'tz-chatfloat';
       readBtn.setAttribute('style', 'position:fixed;top:66px;right:150px;z-index:1000;border:0;border-radius:99px;padding:6px 12px;font:600 12px system-ui,sans-serif;color:#fff;background:var(--primary-color,#3390ec);box-shadow:0 3px 10px rgba(0,0,0,.25);cursor:pointer;');
       readBtn.title = 'Ko\'rinmas rejim yoqilgan: suhbatdosh xabari o\'qilganini ko\'rmaydi';
-      readBtn.onclick = () => markReadNow(currentPeer);
+      readBtn.onclick = () => markReadNow(currentPeer());
       document.body.append(readBtn);
     }
     readBtn.textContent = '👁 O\'qildi yuborish';
@@ -351,7 +356,7 @@ export async function markReadNow(peerId: string) {
   const mgr = (rootScope as any).managers;
   try {
     const top = (await mgr.appMessagesManager.getDialogOnly(Number(peerId)))?.top_message;
-    if(top) await mgr.appMessagesManager.readHistory({peerId: Number(peerId), maxId: top, force: true});
+    if(top) await mgr.appMessagesManager.readHistory({peerId: Number(peerId), maxId: top, force: true, tozaForce: true});
     if(readBtn) { readBtn.textContent = '✓ Yuborildi'; setTimeout(() => readBtn && (readBtn.textContent = '👁 O\'qildi yuborish'), 1500); }
   } catch{ /* tarmoq */ }
 }
@@ -366,13 +371,13 @@ function observeBubbles() {
     const mgr = (rootScope as any).managers.appMessagesManager;
     const msgs = await Promise.all(list.map(({peerId, mid}) => Promise.resolve(mgr.getMessageByPeer(peerId, mid)).catch((): any => undefined)));
     for(const m of msgs) { if(m) try { await capture(m); } catch{ /* yozilmadi */ } }
-    if(list.length) currentPeer = String(list[list.length - 1].peerId);
     updateBadge();
-    updateReadButton();
     scheduleGhosts();
   };
   const take = (el: Element) => {
     const bubbles = el.matches?.('.bubble[data-mid]') ? [el] : Array.from(el.querySelectorAll?.('.bubble[data-mid]') || []);
+    // oldin ko'rilgan xabarlar qayta chizilsa ham (chatga qaytildi, tarix aylantirildi) ko'lankalar joyiga qaytishi kerak
+    if((bubbles as HTMLElement[]).some((b) => b.dataset.peerId)) scheduleGhosts();
     for(const b of bubbles as HTMLElement[]) {
       const k = b.dataset.peerId + ':' + b.dataset.mid;
       if(!b.dataset.peerId || seen.has(k)) continue;
@@ -423,6 +428,7 @@ export function startTozaBackup() {
     try { startDictation(); } catch{ /* diktovka muhim emas */ }
     try { startCallBoost(); } catch{ /* qo'ng'iroq yordamchilari muhim emas */ }
     try { startNet(); } catch{ /* aloqa yordamchilari muhim emas */ }
+    try { startCallNet(); } catch{ /* qo'shimcha qo'ng'iroq serveri muhim emas */ }
     import('./mascot').then((m) => m.startMascot({store, backupOn: isEnabled})).catch((): void => undefined);     // Tozachi — jonli hamroh
     try { startFastOpen(); } catch{ /* oldindan yuklash muhim emas: chat odatdagidek ochiladi */ }
     import('./biz').then((m) => m.startBiz()).catch((): void => undefined);     // Sharpa (Business) orqali Toza yopiq paytda ushlanganlar
@@ -441,6 +447,8 @@ export function startTozaBackup() {
   window.addEventListener('pagehide', markSeen);
   setAlertOpener(() => { import('./ui').then((m) => m.openTozaBackup()); });
   observeBubbles();
+  trackPeer(() => { updateBadge(); updateReadButton(); scheduleGhosts(); });
+  window.addEventListener('toza-flags', () => { updateReadButton(); });       // chatlar ro'yxati tepasidagi tezkor tugmadan ham
   rootScope.addEventListener('logging_out', () => { reportStatus(false); });
   later(() => reportStatus(true));
   // Sharpa «Zaxirani yoqish» bosilganda (?zaxira=1): kirgandan keyin zaxira oynasini o'zi ochamiz
