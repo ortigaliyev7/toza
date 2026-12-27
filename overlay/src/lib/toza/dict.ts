@@ -264,6 +264,8 @@ let rec: {live?: Live; source?: MediaStreamAudioSourceNode; gen: number} | null 
  * yoziladi), qurilmadagi Whisper esa telefonda sekin (bir o'tish ~8 s) va o'zbekchani tanimaydi (#38, #39 tashxisi).
  */
 export const liveAvailable = () => !IS_MOBILE;
+/** Yozish paytida Toza kartasi chiqadimi: chiqsa tweb'ning o'z jonli matni ochilmaydi (ikkita karta ustma-ust tushmasin). */
+export const tozaLiveOn = () => sttPrefs().live && liveAvailable();
 /** Kompyuterda: brauzer tanishi; u ishlamasa (yoki yo'q bo'lsa) shu qurilmadagi model. */
 const useDevice = () => { try { if(localStorage.getItem(LS_DEV)) return true; } catch{ /* yo'q */ } return !SR; };
 
@@ -318,7 +320,7 @@ function startLive(source?: MediaStreamAudioSourceNode) {
 export function tozaRecStart(source?: MediaStreamAudioSourceNode) {
   try { startBlob(source); } catch{ /* animatsiya muhim emas */ }
   try { window.dispatchEvent(new CustomEvent('toza-rec', {detail: {phase: 'start', source}})); } catch{ /* Tozachi ovozga qarab og'iz ochadi */ }
-  if(!sttPrefs().live || !liveAvailable()) return;
+  if(!tozaLiveOn()) return;
   stopRec();
   rec = {source, gen: ++gen};
   const my = rec.gen;

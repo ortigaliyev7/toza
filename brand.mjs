@@ -35,3 +35,14 @@ let card = read('src/pages/cards/SignInCard.tsx');
 const OLD = /<svg class=\{styles\.logo\}[^>]*>\s*<use href="#logo"\/>\s*<\/svg>/;
 must(OLD.test(card), 'SignInCard logo');
 write('src/pages/cards/SignInCard.tsx', card.replace(OLD, '<img class={styles.logo} src="assets/img/logo_512.png" alt="Toza" width="120" height="120" />'));
+
+// 5) Chatlar ro'yxati tepasidagi sarlavha va oynalar nomi. tweb'da bu 'AppName' kaliti, uni Telegram'ning til to'plami «Telegram»
+// deb almashtiradi, shuning uchun o'z kalitimiz: til to'plamida yo'q, har doim «Toza» bo'lib qoladi.
+let strings = read('src/lang.ts');
+must(strings.includes("'AppName': 'Telegram',"), 'AppName');
+write('src/lang.ts', strings.replace("'AppName': 'Telegram',", "'AppName': 'Telegram',\n  'Toza.AppName': 'Toza',"));
+for(const [file, from] of [['src/components/connectionStatus.ts', "APP_TITLE_KEY: LangPackKey = 'AppName'"], ['src/components/popups/peer.tsx', "options.titleLangKey || 'AppName'"]]) {
+  const s = read(file);
+  must(s.includes(from), file + ' AppName');
+  write(file, s.replace(from, from.replace('AppName', 'Toza.AppName')));
+}

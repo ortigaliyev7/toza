@@ -98,7 +98,7 @@ import('./stubs/rootScope').then(({default: rootScope}) => rootScope.addEventLis
 }));
 
 // ---------------------------------------------------------------- qo'ng'iroq (tweb CallInstance o'rnida)
-type Net = {rtt: number; kbps: number};
+type Net = {rtt: number; kbps: number; loss?: number; flipFails?: boolean};
 function startCall(net: Net = {rtt: 0.06, kbps: 2500}) {
   const pop = $('.popup-call'); pop.classList.add('active');
   // suhbatdosh videosi: kanvasdagi harakatlanuvchi rasm
@@ -112,6 +112,8 @@ function startCall(net: Net = {rtt: 0.06, kbps: 2500}) {
   const call: any = {
     isGroupCall: false, isSharingVideo: false, connectionState: CALL_STATE.CONNECTED, net,
     toggleVideoSharing: async() => { call.isSharingVideo = !call.isSharingVideo; log.push(['video-toggle', call.isSharingVideo]); },
+    // patches/0005: CallInstance.switchCameraInput (mantig'i call-cam.ts, tests/net.test.mjs)
+    switchCameraInput: async() => { await new Promise((r) => setTimeout(r, 200)); log.push(['flip']); if(net.flipFails) throw new Error('kamera band'); },
     p2p: {
       senders: {video: undefined},
       remoteMediaState: {videoState: 'active'},
@@ -120,7 +122,8 @@ function startCall(net: Net = {rtt: 0.06, kbps: 2500}) {
         return new Map<string, any>([
           ['T', {type: 'transport', selectedCandidatePairId: 'P'}],
           ['P', {type: 'candidate-pair', id: 'P', currentRoundTripTime: call.net.rtt, availableOutgoingBitrate: call.net.kbps * 1000}],
-          ['V', {type: 'inbound-rtp', kind: 'video', framesDecoded: frames, packetsLost: 0, packetsReceived: frames * 4}]
+          ['V', {type: 'inbound-rtp', kind: 'video', framesDecoded: frames, packetsLost: 0, packetsReceived: frames * 4}],
+          ['R', {type: 'remote-inbound-rtp', kind: 'audio', fractionLost: (call.net.loss || 0) / 100}]
         ]);
       }}
     }
@@ -131,7 +134,7 @@ function startCall(net: Net = {rtt: 0.06, kbps: 2500}) {
 
 (window as any).__tz = {
   appImManager: {chat: {input}},
-  log, input, voiceBlob, incomingVoice, startCall,
+  log, input, voiceBlob, incomingVoice, startCall, CLOSED: CALL_STATE.CLOSED,
   liveNeedsModel,
   tozaTranslateLocal, localTranslateSupported, // patches/0008: Telegram tarjima qilmasa, translatableMessage.ts shuni chaqiradi
   liveAvailable,

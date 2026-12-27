@@ -10,10 +10,24 @@ export const TIER_LABEL: Record<Tier, string> = {good: 'A\'lo', ok: 'Yaxshi', we
  *  Brauzer biror qiymatni bermasa (Firefox kbps bermaydi) — qolganlari bo'yicha. */
 export function tierOf(s: Sample): Tier {
   const k = s.kbps, l = s.loss ?? 0, r = s.rtt ?? 0;
-  if((k !== undefined && k < 100) || l >= 15 || r >= 800) return 'bad';
-  if((k !== undefined && k < 300) || l >= 6 || r >= 400) return 'weak';
-  if((k !== undefined && k < 900) || l >= 2 || r >= 200) return 'ok';
+  if((k !== undefined && k < 120) || l >= 15 || r >= 800) return 'bad';
+  if((k !== undefined && k < 280) || l >= 6 || r >= 400) return 'weak';
+  if((k !== undefined && k < 600) || l >= 2 || r >= 200) return 'ok';
   return 'good';
+}
+
+/** Kanal bahosi (availableOutgoingBitrate) faqat kanal to'lganda haqiqiy chegarani ko'rsatadi: brauzer uni yuborilayotgan
+ *  hajmdan ko'p oshirmaydi. O'z videomiz yuborilmayotgan bo'lsa (faqat ovoz ~30 kbit/s) yoki baho biz qo'ygan cheklovga yetib
+ *  turgan bo'lsa, past son «aloqa zaif» degani emas — hisobga olmaymiz (aks holda sifat pastda qolib ketadi). */
+export function usableKbps(kbps: number | undefined, sendingVideo: boolean, capBps?: number): number | undefined {
+  if(kbps === undefined || !sendingVideo) return undefined;
+  if(capBps && kbps >= capBps / 1000 * 0.9) return undefined;
+  return kbps;
+}
+
+/** Video cheklovi uchun daraja: kechikish (rtt) o'zi sifatni pasaytirishga sabab emas (uzoq server), faqat juda katta bo'lsa. */
+export function videoTier(s: Sample): Tier {
+  return tierOf({...s, rtt: (s.rtt ?? 0) >= 800 ? 400 : 0});
 }
 
 export type VideoCap = {maxBitrate: number; scaleResolutionDownBy: number; maxFramerate: number} | null;
@@ -25,21 +39,24 @@ export function videoCap(t: Tier): VideoCap {
   return null;
 }
 
-/** Darajani bir zumda sakratmaslik: pasayish 3 soniya, ko'tarilish 8 soniya ketma-ket bo'lsa qabul qilinadi. */
+/** Darajani bir zumda sakratmaslik: pasayish 3 soniya ketma-ket bo'lsa darrov, ko'tarilish har 6 soniyada bir pog'ona
+ *  (birdan eng yuqoriga chiqsa, zaif aloqada sifat yana tushib, video «nafas olib» turadi). */
 export class TierSmoother {
   public tier: Tier = 'good';
   private cand: Tier = 'good';
   private n = 0;
   private down: number;
   private up: number;
-  constructor(down = 3, up = 8) { this.down = down; this.up = up; }
+  constructor(down = 3, up = 6) { this.down = down; this.up = up; }
   push(t: Tier): Tier {
     if(t === this.tier) { this.cand = t; this.n = 0; return this.tier; }
-    if(t !== this.cand) { this.cand = t; this.n = 0; }
+    const order: Tier[] = ['good', 'ok', 'weak', 'bad'];
+    const now = order.indexOf(this.tier), to = order.indexOf(t);
+    // yo'nalish o'zgarsa qaytadan sanaymiz; bir yo'nalishda darajalar almashsa — eng ehtiyotkori (hozirgisiga yaqini)
+    const was = order.indexOf(this.cand);
+    if((was > now) !== (to > now) || this.cand === this.tier) { this.cand = t; this.n = 0; } else if(Math.abs(to - now) < Math.abs(was - now)) this.cand = t;
     this.n++;
-    const rank = {good: 0, ok: 1, weak: 2, bad: 3};
-    const need = rank[t] > rank[this.tier] ? this.down : this.up;
-    if(this.n >= need) { this.tier = t; this.n = 0; }
+    if(to > now) { if(this.n >= this.down) { this.tier = this.cand; this.n = 0; } } else if(this.n >= this.up) { this.tier = order[now - 1]; this.n = 0; }
     return this.tier;
   }
 }
@@ -55,7 +72,8 @@ export class FallbackTracker {
   private goodSec: number;
   constructor(badSec = 6, goodSec = 20) { this.badSec = badSec; this.goodSec = goodSec; }
   push(t: Tier, frozen: boolean, videoOn: boolean): FallbackAction {
-    const isBad = t === 'bad' || frozen;
+    // aloqa a'lo, lekin kelayotgan video qotgan: muammo suhbatdoshda (ilovasi orqa fonda) — o'z kameramizni o'chirmaymiz
+    const isBad = t === 'bad' || (frozen && t !== 'good');
     this.bad = isBad ? this.bad + 1 : 0;
     this.good = (t === 'good' || t === 'ok') && !frozen ? this.good + 1 : 0;
     if(videoOn && this.bad >= this.badSec) { this.bad = 0; this.autoOff = true; return 'toAudio'; }
@@ -180,6 +198,65 @@ export function pickRoute(i: RouteInput): string {
   if(keepRelay()) return i.current;
   if(best) return best.url;
   return i.direct >= 0 ? '' : i.current;
+}
+
+/** Bir nechta sinovdan natija yig'ish: birinchisi ochilgach yana `grace` ms kutamiz, ulgurmaganlari -1. Hech biri ochilmasa — hammasi tugaguncha.
+ *  (Oldin eng sekini kutilardi: Telegram to'silgan tarmoqda har ochilishda 6 soniya behuda ketardi.) */
+export function gather(probes: Promise<number>[], grace: number): Promise<number[]> {
+  return new Promise((resolve) => {
+    const out: number[] = probes.map(() => -1);
+    let left = probes.length, fin = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const done = () => { if(fin) return; fin = true; clearTimeout(timer); resolve(out.slice()); };
+    if(!left) { done(); return; }
+    probes.forEach((p, i) => p.catch(() => -1).then((ms) => {
+      if(fin) return;
+      out[i] = ms;
+      if(!--left) done(); else if(ms >= 0 && !timer) timer = setTimeout(done, grace);
+    }));
+  });
+}
+
+/** Yaqinda ishlamay qolgan yo'llar ({yo'l: qachongacha}): muddati o'tganlari tashlanadi. */
+export function parseBad(raw: string | null, now: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  try { const v = JSON.parse(raw || '{}'); for(const k of Object.keys(v || {})) if(typeof v[k] === 'number' && v[k] > now) out[k] = v[k]; } catch{ /* buzilgan */ }
+  return out;
+}
+
+/** Ulanish «ochiq», lekin ishlamayaptimi: 12 soniya ulana olmasa yoki bir daqiqada 4 marta uzilsa — yo'l ishlamayapti
+ *  (ba'zi provayderlar ulanishni ochib berib, bir necha kilobaytdan keyin muzlatadi: sinov buni ko'rmaydi).
+ *  Internet yo'q yoki ilova orqa fonda bo'lsa hisoblanmaydi. */
+export class RouteWatch {
+  private downAt = 0;
+  private up = false;
+  private drops: number[] = [];
+  private downMs: number;
+  private maxDrops: number;
+  constructor(downMs = 12000, maxDrops = 4) { this.downMs = downMs; this.maxDrops = maxDrops; }
+  push(now: number, connected: boolean, active: boolean): boolean {
+    if(!active) { this.downAt = 0; this.up = false; this.drops = []; return false; }
+    if(connected) { this.up = true; this.downAt = 0; return false; }
+    if(this.up) { this.up = false; this.drops.push(now); }
+    this.downAt ||= now;
+    this.drops = this.drops.filter((t) => now - t < 60000);
+    if(now - this.downAt < this.downMs && this.drops.length < this.maxDrops) return false;
+    this.downAt = 0; this.drops = [];
+    return true;
+  }
+}
+
+export type TurnServer = {urls: string[]; username: string; credential: string; exp: number};
+/** Ko'prik serverining /turn.json javobi (relay/install.sh): vaqtinchalik login bilan qo'ng'iroq serveri. Faqat shu ko'prikning o'z manzili qabul qilinadi. */
+export function parseTurn(raw: unknown, host: string, now: number): TurnServer | null {
+  let v: any = raw;
+  if(typeof v === 'string') try { v = JSON.parse(v); } catch{ return null; }
+  if(!v || typeof v.username !== 'string' || typeof v.credential !== 'string' || typeof v.exp !== 'number' || v.exp * 1000 <= now) return null;
+  const h = host.replace(/:\d+$/, '').toLowerCase();
+  const urls = (Array.isArray(v.urls) ? v.urls : []).filter((u: unknown): u is string => {
+    const m = typeof u === 'string' && u.match(/^turns?:([a-z0-9.-]+):\d{1,5}(\?transport=(udp|tcp))?$/i);
+    return !!m && m[1].toLowerCase() === h;
+  }).slice(0, 4);
+  return urls.length ? {urls, username: v.username, credential: v.credential, exp: v.exp} : null;
 }
 
 // ---------------------------------------------------------------- qo'ng'iroqda «Toza rejimi» (calls.ts)

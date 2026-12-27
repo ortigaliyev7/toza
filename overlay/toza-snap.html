@@ -18,7 +18,8 @@
       '#tz-snap .l{width:' + (wide ? 'min(420px,40vw)' : '100%') + ';height:100%;background:' + bg + ';overflow:hidden;' + (wide ? 'border-right:1px solid ' + line : '') + '}' +
       '#tz-snap .hd{display:flex;align-items:center;gap:12px;height:56px;padding:0 12px;padding-top:env(safe-area-inset-top)}' +
       '#tz-snap .mn{width:24px;height:14px;border-top:2px solid ' + sub + ';border-bottom:2px solid ' + sub + ';position:relative;flex:none;margin:0 8px}#tz-snap .mn:after{content:"";position:absolute;left:0;right:0;top:4px;border-top:2px solid ' + sub + '}' +
-      '#tz-snap .sr{flex:1;height:40px;border-radius:20px;background:' + (night ? '#26272B' : '#F2F2F7') + ';color:' + sub + ';display:flex;align-items:center;padding:0 16px}' +
+      '#tz-snap .tt{font-size:20px;font-weight:600}#tz-snap .sw{height:44px;padding:2px 8px 6px;box-sizing:border-box;margin-bottom:6px}' +
+      '#tz-snap .sr{height:36px;border-radius:18px;background:' + (night ? '#26272B' : '#F2F2F7') + ';color:' + sub + ';display:flex;align-items:center;padding:0 16px}' +
       '#tz-snap .r{display:flex;align-items:center;gap:12px;height:72px;padding:0 12px;margin:0 8px;border-radius:12px;cursor:pointer;-webkit-tap-highlight-color:transparent}' +
       '#tz-snap .r.p{background:' + (night ? '#26272B' : '#EDEDF2') + '}' +
       '#tz-snap .a{width:54px;height:54px;border-radius:50%;flex:none;color:#fff;font-weight:600;font-size:19px;display:flex;align-items:center;justify-content:center}' +
@@ -31,7 +32,9 @@
     var root = document.createElement('div'); root.id = 'tz-snap'; root.setAttribute('aria-busy', 'true');
     var l = document.createElement('div'); l.className = 'l'; root.appendChild(l);
     var el = function (cls, txt) { var d = document.createElement('div'); d.className = cls; if (txt != null) d.textContent = txt; return d; };
-    var hd = el('hd'); hd.appendChild(el('mn')); hd.appendChild(el('sr', 'Qidiruv')); l.appendChild(hd);
+    var hd = el('hd'); hd.appendChild(el('mn')); hd.appendChild(el('tt', 'Toza')); l.appendChild(hd);
+    // yangi Telegram Web'dagidek: tepada nom, tagida alohida qidiruv qatori
+    var sw = el('sw'); sw.appendChild(el('sr', 'Qidiruv')); l.appendChild(sw);
     var bar = el('bar'); l.style.position = 'relative'; l.appendChild(bar);
     var ini = function (n) { var w = String(n).split(/\s+/).map(function (x) { return x.replace(/[^\p{L}\p{N}]/gu, ''); }).filter(Boolean); return (((w[0] || '')[0] || '') + ((w[1] || '')[0] || '')).toUpperCase() || '•'; };
     s.rows.forEach(function (r) {

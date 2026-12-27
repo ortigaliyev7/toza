@@ -27,7 +27,7 @@ import {profileDesignView} from './design';
 import {sttSummary} from './stt-ui';
 import type {AnimPrefs, AnimSpeed, AnimStyle} from './anim';
 import {accMuted, accounts, currentRoute, install, installState, netMode, probeAll, routeLabel, setAccMuted, setNetMode, switchTo} from './net';
-import {setTurnConf, turnConf, validTurnUrl} from './call-net';
+import {autoTurn, setTurnConf, turnConf, validTurnUrl} from './call-net';
 import {mascotPrefs, setMascotPrefs} from './mascot';
 import {BackupError, backupKey, packBackup, unpackBackup} from './net-core';
 import {qulayRows} from './qulay-ui';
@@ -414,7 +414,7 @@ export function openTozaSettings() {
           res.textContent = [`To'g'ridan: ${ms(r.direct)}`, ...r.relays.map((x) => `${relayName(x.url)}: ${ms(x.ms)}`)].join(' · ');
         })), res),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Qo\'ng\'iroqlar haqida'),
-        h('div', {className: 'tz-hint'}, 'Ko\'prik xabarlar, rasm va fayllar uchun. Qo\'ng\'iroq ovozi va videosi Telegram\'ning qo\'ng\'iroq serverlari orqali to\'g\'ridan boradi. Suhbatdosh Rossiyada oddiy Telegram\'dan foydalansa, uning tomonidagi cheklovni hech qaysi dastur tuzata olmaydi: «Video sifatini o\'zi pasaytirish» va «Video qotsa ovozga o\'tish» qotishni kamaytiradi. Suhbatdosh ham Toza\'dan foydalansa, yaxshiroq bo\'ladi.')),
+        h('div', {className: 'tz-hint'}, (autoTurn().length ? 'Qo\'ng\'iroq uchun Toza\'ning zaxira serveri ham tayyor: Telegram\'ning qo\'ng\'iroq serverlari ochilmasa, u orqali ulanadi. ' : 'Ko\'prik xabarlar, rasm va fayllar uchun. Qo\'ng\'iroq ovozi va videosi Telegram\'ning qo\'ng\'iroq serverlari orqali to\'g\'ridan boradi. ') + 'Suhbatdosh Rossiyada oddiy Telegram\'dan foydalansa, uning tomonidagi cheklovni hech qaysi dastur tuzata olmaydi: «Video sifatini o\'zi pasaytirish» va «Video qotsa ovozga o\'tish» qotishni kamaytiradi. Suhbatdosh ham Toza\'dan foydalansa, yaxshiroq bo\'ladi.')),
       h('div', {className: 'tz-sec'}, h('b', {}, 'Kengaytirilgan: o\'z qo\'ng\'iroq serveringiz (TURN)'),
         h('div', {className: 'tz-hint'}, 'Chet elda o\'z TURN serveringiz bo\'lsa, qo\'ng\'iroq Telegram serverlariga qo\'shimcha ravishda u orqali ham ulanishi mumkin. Bilmasangiz, bo\'sh qoldiring.'),
         url, user, pass,

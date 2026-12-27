@@ -5,11 +5,12 @@
 // Ko'priklar: '1' — Toza serverining o'zi (nginx /tzws/), qo'shimcha — egasi Railway'dagi TOZA_RELAYS bilan beradigan
 // zaxira serverlar (/toza-relays.json, tools/relays.sh). Ilovani yangilamasdan ko'prik qo'shish/almashtirish mumkin.
 // Ko'prik ichini o'qiy olmaydi: Telegram ulanishi MTProto bilan shifrlangan.
-import {isRuZone, parseRelays, pickRoute, type NetMode, type RouteProbe} from './net-core';
+import {gather, isRuZone, parseBad, parseRelays, pickRoute, type NetMode, type RouteProbe} from './net-core';
 
 const LS_ROUTE = 'toza_bridge';            // '' | '1' | 'wss://…' (ishchi shu qiymatni oladi)
 const LS_MODE = 'toza_net_mode';           // 'auto' (standart) | 'bridge' | 'direct'
 const LS_RELAYS = 'toza_relays';           // oxirgi olingan zaxira ko'priklar ro'yxati (JSON)
+const LS_BAD = 'toza_route_bad';           // ulanish ochilib, keyin muzlab qolgan yo'llar (JSON: {yo'l: qachongacha})
 const SS_RELOADS = 'toza_route_reloads';   // bir sessiyada necha marta yo'l almashtirib qayta yuklandi
 const SS_NOTE = 'toza_route_note';
 
@@ -46,7 +47,7 @@ export function probe(url: string, timeout = 6000): Promise<number> {
 export async function relayList(): Promise<string[]> {
   try {
     const ctl = new AbortController();
-    const tm = setTimeout(() => ctl.abort(), 5000);
+    const tm = setTimeout(() => ctl.abort(), 3000);
     const r = await fetch('/toza-relays.json', {cache: 'no-store', signal: ctl.signal});
     clearTimeout(tm);
     if(r.ok) {
@@ -58,7 +59,7 @@ export async function relayList(): Promise<string[]> {
   return parseRelays(read(LS_RELAYS) || '[]', location.host);
 }
 
-/** Barcha yo'llarni sinash: to'g'ridan va har bir ko'prik. */
+/** Barcha yo'llarni oxirigacha sinash (sozlamalardagi «Aloqani tekshirish»). */
 export async function probeAll(): Promise<{direct: number; relays: RouteProbe[]}> {
   const urls = ['1', ...await relayList()];
   const [direct, ...ms] = await Promise.all([probe(DIRECT), ...urls.map((u) => probe(viaRelay(u)))]);
@@ -81,21 +82,46 @@ export function setNetMode(m: NetMode) {
   checkRoute(false, true).catch((): void => undefined);
 }
 
+const wait = (ms: number) => new Promise<number>((r) => setTimeout(() => r(-1), ms));
+const badRoutes = () => parseBad(read(LS_BAD), Date.now());
+/** Yo'l tanlash uchun tez sinov. Telegram ochiq bo'lsa ko'priklarga tegilmaydi; yopiq bo'lsa birinchi ishlagan ko'prikdan keyin uzoq kutilmaydi. */
+async function quickProbe(needRelay: boolean, bad: Record<string, number>): Promise<{direct: number; relays: RouteProbe[]}> {
+  const d = '' in bad ? Promise.resolve(-1) : probe(DIRECT);
+  if(!needRelay) {
+    const ms = await Promise.race([d, wait(2500)]);
+    if(ms >= 0) return {direct: ms, relays: []};
+  }
+  const urls = ['1', ...await relayList()].filter((u) => !(u in bad));
+  const ms = await gather(urls.map((u) => probe(viaRelay(u))), 700);
+  const relays = urls.map((url, i) => ({url, ms: ms[i]}));
+  return {direct: ms.some((x) => x >= 0) ? await Promise.race([d, wait(0)]) : await d, relays};
+}
+
+/** Qo'ng'iroq yoki ovoz yozish paytida sahifani qayta yuklab bo'lmaydi. */
+const busy = () => !!document.querySelector('body.is-calling, .popup-call, .popup-group-call, .is-recording');
+
 let running = false;
-/** onlyIfBroken: ish o'rtasida (tarmoq almashdi) — faqat hozirgi yo'l ishlamay qolsa almashtiramiz. force: foydalanuvchi o'zi tanladi (cheklovsiz). */
-export async function checkRoute(onlyIfBroken = false, force = false) {
+/** onlyIfBroken: ish o'rtasida (tarmoq almashdi) — faqat hozirgi yo'l ishlamay qolsa almashtiramiz. force: foydalanuvchi o'zi tanladi (cheklovsiz).
+ *  broken: hozirgi yo'l ochiladi, lekin ishlamayapti (netwatch.ts) — boshqasini tanlaymiz. */
+export async function checkRoute(onlyIfBroken = false, force = false, broken = false) {
   if(running || !navigator.onLine) return;
   running = true;
   try {
     const mode = netMode();
     const cur = currentRoute();
     if(mode === 'direct' && !cur) return;
-    const {direct, relays} = await probeAll();
-    const next = pickRoute({mode, current: cur, ru: inRussia(), direct, relays, onlyIfBroken});
+    if(onlyIfBroken && (cur || mode !== 'bridge') && await probe(cur ? viaRelay(cur) : DIRECT) >= 0) return;
+    const ru = inRussia();
+    const bad = force ? {} : badRoutes();
+    // to'g'ridan yo'l uzoqroq (12 soat), ko'prik yarim soat chetga qo'yiladi: ko'prik odatda tez tuzaladi
+    if(broken) bad[cur] = Date.now() + (cur ? 30 * 60e3 : 12 * 3600e3);
+    const {direct, relays} = mode === 'direct' ? {direct: -1, relays: []} : await quickProbe(ru || mode === 'bridge', bad);
+    const next = pickRoute({mode, current: cur, ru, direct, relays});
     if(next === cur) return;
     // cheksiz qayta yuklanmasin: bir sessiyada ko'pi bilan 2 marta o'zi almashtiradi
     const n = +(sread(SS_RELOADS) || 0);
-    if(!force && n >= 2) return;
+    if(!force && (n >= 2 || busy())) return;
+    if(force) write(LS_BAD, null); else if(broken) write(LS_BAD, JSON.stringify(bad));
     swrite(SS_RELOADS, String(n + 1));
     applyRoute(next, next ? 'Telegram\'ga to\'g\'ridan ulanish sekin yoki yopiq: Toza o\'zi ko\'prik orqali ulandi. VPN kerak emas.' : 'Telegram ochiq: Toza yana to\'g\'ridan ulanadi.');
   } finally { running = false; }
@@ -120,8 +146,10 @@ export function startAutoRoute() {
   started = true;
   const note = sread(SS_NOTE);
   if(note) { swrite(SS_NOTE, null); toast(note); }
-  // ochilishni sekinlashtirmaslik uchun ozgina kutamiz; tweb shu vaqtda o'zi ulanishni boshlaydi
-  setTimeout(() => { checkRoute().catch((): void => undefined); }, 800);
+  // ochilishni sekinlashtirmaslik uchun ozgina kutamiz; tweb shu vaqtda o'zi ulanishni boshlaydi. Rossiyada birinchi marta — darrov
+  setTimeout(() => { checkRoute().catch((): void => undefined); }, inRussia() && !currentRoute() ? 0 : 800);
+  // ochilgan, lekin muzlab qolgan ulanishni kuzatish (tweb hodisalari kerak, shuning uchun alohida va keyinroq)
+  setTimeout(() => { import('./netwatch').then((m) => m.startNetWatch(() => checkRoute(false, false, true))).catch((): void => undefined); }, 2500);
   // tarmoq almashsa (Wi-Fi <-> mobil, VPN o'chdi) yoki uzoq vaqtdan keyin qaytilsa — hozirgi yo'l ishlamay qolgan bo'lsa almashtiramiz
   let hiddenAt = 0;
   window.addEventListener('online', () => { setTimeout(() => checkRoute(true).catch((): void => undefined), 1500); });

@@ -230,8 +230,8 @@ export function reach(on: boolean) {
   if(on) {
     el.style.setProperty('--tz-reach', reachOffset(window.innerHeight) + 'px');
     if(!reachBack?.isConnected) {
-      reachBack = document.createElement('button');
-      reachBack.type = 'button'; reachBack.className = 'tz-reach-back';
+      reachBack = Object.assign(document.createElement('button'), {type: 'button'});
+      reachBack.className = 'tz-reach-back';
       reachBack.textContent = 'Tepaga qaytarish';
       reachBack.onclick = () => reach(false);
       document.body.append(reachBack);
@@ -251,8 +251,8 @@ function applyOneHand() {
   if(!p.on) reach(false);
   let fab = document.querySelector<HTMLElement>('.tz-1h-search');
   if(p.on && !fab) {
-    fab = document.createElement('button');
-    fab.type = 'button'; fab.className = 'tz-1h-search'; fab.setAttribute('aria-label', 'Qidiruv');
+    fab = Object.assign(document.createElement('button'), {type: 'button'});
+    fab.className = 'tz-1h-search'; fab.setAttribute('aria-label', 'Qidiruv');
     fab.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
     fab.onclick = () => openSearch();
     const host = document.querySelector('#column-left .item-main') || document.body;

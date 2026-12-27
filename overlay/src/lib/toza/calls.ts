@@ -3,13 +3,16 @@
 //  - video sifatini avtomatik pasaytirish: aloqa zaiflashsa o'z videomiz o'lchami/kadr tezligi/bitreyti kamayadi (feature `calladapt`);
 //  - video qotsa ovozga o'tish: aloqa juda zaif yoki kelayotgan video qotib qolsa o'z kameramiz o'chadi, qo'ng'iroq uzilmaydi;
 //    aloqa tiklansa «Videoni qaytarish» taklif qilinadi (feature `callaudio`);
+//  - old/orqa kamerani almashtirish tugmasi (kamera yoqiq va qurilmada kamida 2 ta kamera bo'lsa);
+//  - video qo'ng'iroq paytida ekran o'chib qolmaydi (Wake Lock);
 //  - «Toza rejimi» tugmasi (qo'ng'iroq oynasida): kelayotgan videoni tiniqlashtiradi (keskinlik, kontrast, rang) va o'z
 //    videomizni yuqori sifatda yuboradi (o'lcham kichraymaydi, aloqa zaiflashsa kadr tezligi kamayadi). Tanlov eslab qolinadi.
 // O'lchov: RTCPeerConnection.getStats() har soniyada (tweb'ning o'zi ham shunday qiladi, signal ustunlari uchun).
 import callsController from '@lib/calls/callsController';
 import CALL_STATE from '@lib/calls/callState';
 import {featureOn} from './features';
-import {FallbackTracker, FreezeDetector, TIER_LABEL, TierSmoother, sharpCap, tierOf, tooHeavy, videoCap} from './net-core';
+import {icon} from './icons';
+import {FallbackTracker, FreezeDetector, TIER_LABEL, TierSmoother, sharpCap, tierOf, tooHeavy, usableKbps, videoCap, videoTier} from './net-core';
 import type {Sample, Tier, VideoCap} from './net-core';
 
 const CSS = `
@@ -22,6 +25,9 @@ const CSS = `
 .tz-callfb button.tz-x{background:transparent;color:#fff;padding:7px}
 .tz-callsharp{pointer-events:auto;border:1px solid rgba(255,255,255,.35);border-radius:16px;padding:6px 14px;background:rgba(0,0,0,.35);color:#fff;font:600 13px/1.2 var(--font-regular,system-ui,sans-serif);cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .tz-callsharp.on{background:#0d9488;border-color:#0d9488}
+.tz-callflip{pointer-events:auto;display:inline-grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);-webkit-tap-highlight-color:transparent;transition:transform .3s}
+.tz-callflip[hidden]{display:none}.tz-callflip[aria-busy=true]{transform:rotate(180deg);opacity:.6}
+.call-header-actions .tz-callflip{width:40px;height:40px;background:transparent}
 html.tz-sharp .popup-call video.tz-remote{filter:url(#tz-sharpen) contrast(1.06) saturate(1.12) brightness(1.02)}
 html.tz-sharp.tz-sharp-lite .popup-call video.tz-remote{filter:contrast(1.08) saturate(1.15) brightness(1.02)}
 `;
@@ -72,18 +78,20 @@ function markRemote(call: any) {
   });
 }
 
-type Watch = {timer: number; prev?: {lost: number; recv: number}; smooth: TierSmoother; fb: FallbackTracker; frz: FreezeDetector; cap: VideoCap; capKey: string; chip?: HTMLElement; banner?: HTMLElement; btn?: HTMLButtonElement; hd?: MediaStreamTrack};
+type Watch = {timer: number; prev?: {lost: number; recv: number}; smooth: TierSmoother; vsmooth: TierSmoother; flip?: HTMLButtonElement; fb: FallbackTracker; frz: FreezeDetector; cap: VideoCap; capKey: string; chip?: HTMLElement; banner?: HTMLElement; btn?: HTMLButtonElement; hd?: MediaStreamTrack};
 const watched = new WeakMap<object, Watch>();
 
 async function sample(pc: RTCPeerConnection, w: Watch): Promise<Sample & {frames?: number}> {
   const st = await pc.getStats();
-  let pairId = '', kbps: number | undefined, rtt: number | undefined, frames: number | undefined, lost = 0, recv = 0;
+  let pairId = '', kbps: number | undefined, rtt: number | undefined, frames: number | undefined, lost = 0, recv = 0, outLoss = 0;
   st.forEach((r: any) => { if(r.type === 'transport' && r.selectedCandidatePairId) pairId = r.selectedCandidatePairId; });
   st.forEach((r: any) => {
     if(r.type === 'candidate-pair' && (pairId ? r.id === pairId : (r.nominated && r.state === 'succeeded'))) {
       if(typeof r.availableOutgoingBitrate === 'number') kbps = r.availableOutgoingBitrate / 1000;
       if(typeof r.currentRoundTripTime === 'number') rtt = r.currentRoundTripTime * 1000;
     }
+    // suhbatdosh bizdan kelgan paketlarning qanchasi yo'qolganini aytadi (0..1)
+    if(r.type === 'remote-inbound-rtp' && typeof r.fractionLost === 'number') outLoss = Math.max(outLoss, r.fractionLost * 100);
     if(r.type === 'inbound-rtp') {
       lost += Math.max(0, r.packetsLost || 0); recv += r.packetsReceived || 0;
       if(r.kind === 'video' && typeof r.framesDecoded === 'number') frames = (frames || 0) + r.framesDecoded;
@@ -91,6 +99,7 @@ async function sample(pc: RTCPeerConnection, w: Watch): Promise<Sample & {frames
   });
   let loss: number | undefined;
   if(w.prev) { const dl = lost - w.prev.lost, dr = recv - w.prev.recv; if(dl + dr > 20) loss = (dl / (dl + dr)) * 100; }
+  if(outLoss) loss = Math.max(loss || 0, outLoss);
   w.prev = {lost, recv};
   return {kbps, rtt, loss, frames};
 }
@@ -166,6 +175,49 @@ function paintButton(call: any, w: Watch) {
   w.btn.textContent = on ? '✨ Toza rejimi: yoqilgan' : '✨ Toza rejimi (tiniq video)';
 }
 
+// ---------------------------------------------------------------- old/orqa kamera
+let cams = 0;                                                             // qurilmadagi kameralar soni (0 — hali noma'lum)
+async function countCams() {
+  try { cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput').length; } catch{ cams = 0; }
+}
+function paintFlip(call: any, w: Watch) {
+  const show = !!call.isSharingVideo && cams !== 1 && typeof call.switchCameraInput === 'function';
+  if(!w.flip || !w.flip.isConnected) {
+    if(!show) return;
+    const head = document.querySelector<HTMLElement>('.popup-call .call-header-actions');
+    const host = head || wrapOf();
+    if(!host) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn-icon tz-callflip';
+    b.title = 'Old/orqa kamera'; b.setAttribute('aria-label', 'Old yoki orqa kameraga o\'tish');
+    b.append(icon('flip', 24));
+    b.onclick = async(e) => {
+      e.stopPropagation();
+      if(b.getAttribute('aria-busy') === 'true') return;
+      b.setAttribute('aria-busy', 'true');
+      try { await call.switchCameraInput(); w.capKey = ''; } catch{ showBanner(w, 'Kamera almashmadi. Boshqa ilova kamerani ishlatmayotganini tekshiring.'); } finally { b.removeAttribute('aria-busy'); }
+    };
+    w.flip = b;
+    host.prepend(b);
+  }
+  w.flip.hidden = !show;
+}
+
+// ---------------------------------------------------------------- video paytida ekran o'chmasin
+let wake: any = null, wakeWant = false;
+async function keepAwake(on: boolean) {
+  wakeWant = on;
+  if(!on) { const l = wake; wake = null; try { await l?.release?.(); } catch{ /* bo'shatilgan */ } return; }
+  if(wake || document.hidden) return;
+  try {
+    const lock = await (navigator as any).wakeLock?.request?.('screen');
+    if(!lock) return;
+    if(!wakeWant || wake) { lock.release?.().catch((): void => undefined); return; }
+    wake = lock;
+    lock.addEventListener?.('release', () => { if(wake === lock) wake = null; });      // ilova orqa fonga o'tsa tizim o'zi bo'shatadi
+  } catch{ /* batareya tejash rejimi yoki eski brauzer */ }
+}
+
 function showBanner(w: Watch, text: string, action?: [string, () => void]) {
   w.banner?.remove();
   const wrap = wrapOf();
@@ -183,29 +235,37 @@ function showBanner(w: Watch, text: string, action?: [string, () => void]) {
 function stop(call: any) {
   const w = watched.get(call);
   if(!w) return;
-  clearInterval(w.timer); w.chip?.remove(); w.banner?.remove(); w.btn?.remove();
+  clearInterval(w.timer); w.chip?.remove(); w.banner?.remove(); w.btn?.remove(); w.flip?.remove();
+  keepAwake(false);
   document.documentElement.classList.remove('tz-sharp', 'tz-sharp-lite');
   watched.delete(call);
 }
 
 function watch(call: any) {
   if(watched.has(call) || call.isGroupCall) return;
-  const w: Watch = {timer: 0, smooth: new TierSmoother(), fb: new FallbackTracker(), frz: new FreezeDetector(), cap: null, capKey: ''};
+  const w: Watch = {timer: 0, smooth: new TierSmoother(), vsmooth: new TierSmoother(), fb: new FallbackTracker(), frz: new FreezeDetector(), cap: null, capKey: ''};
   watched.set(call, w);
   paintSharp();
-  let busy = false;
+  countCams();
+  let busy = false, hadVideo = false;
   w.timer = window.setInterval(async() => {
     const pc: RTCPeerConnection | undefined = call.p2p?.connection;
     if(call.connectionState === CALL_STATE.CLOSED) { stop(call); return; }
-    try { paintButton(call, w); markRemote(call); } catch{ /* oyna hali chizilmagan */ }
+    const remoteVideo = call.p2p?.remoteMediaState?.videoState === 'active' || call.p2p?.remoteMediaState?.screencastState === 'active';
+    try {
+      if(call.isSharingVideo && !hadVideo) countCams();                   // ruxsat berilgach ro'yxat to'liq bo'ladi
+      hadVideo = !!call.isSharingVideo;
+      paintButton(call, w); paintFlip(call, w); markRemote(call);
+      keepAwake(remoteVideo || hadVideo);
+    } catch{ /* oyna hali chizilmagan */ }
     if(!pc || call.connectionState !== CALL_STATE.CONNECTED || busy) return;
     busy = true;
     try {
       const s = await sample(pc, w);
-      const t = w.smooth.push(tierOf(s));
-      const remoteVideo = call.p2p?.remoteMediaState?.videoState === 'active';
+      s.kbps = usableKbps(s.kbps, !!call.isSharingVideo, w.cap?.maxBitrate);
+      const t = w.smooth.push(tierOf(s)), vt = w.vsmooth.push(videoTier(s));
       const frozen = w.frz.push(s.frames, remoteVideo);
-      w.cap = sharpOn() ? sharpCap(t) : featureOn('calladapt') ? videoCap(t) : null;
+      w.cap = sharpOn() ? sharpCap(vt) : featureOn('calladapt') ? videoCap(vt) : null;
       await applyCap(call, w, w.cap);
       paintChip(w, t, s);
       if(featureOn('callaudio')) {

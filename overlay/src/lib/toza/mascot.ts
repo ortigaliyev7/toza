@@ -270,9 +270,19 @@ class Companion {
     this.sayEl.setAttribute('role', 'status');
     actor.append(this.sayEl);
     actor.classList.toggle('tzc-right', this.pos.x > innerWidth / 2);
+    this.fitSay();
     requestAnimationFrame(() => this.sayEl?.classList.add('on'));
     clearTimeout(this.sayT);
     this.sayT = window.setTimeout(() => this.sayEl?.classList.remove('on'), ms);
+  }
+  /** Pufakcha ekran chetidan chiqib, matni kesilib qolmasin. */
+  private fitSay() {
+    const say = this.sayEl, actor = say?.parentElement;
+    if(!say || !actor) return;
+    const w = say.offsetWidth;
+    // Tozachi yurib borayotgan bo'lishi mumkin: hozirgi emas, boradigan joyi olinadi
+    const x = new DOMMatrix(actor.style.transform).m41 + actor.offsetWidth / 2 - w * (actor.classList.contains('tzc-right') ? 0.7 : 0.3);
+    say.style.marginLeft = Math.round(Math.max(8, Math.min(innerWidth - w - 8, x)) - x) + 'px';
   }
   front = false;
   /** Yutuqlar: yangi ochilganini e'lon qiladi. */
@@ -443,6 +453,7 @@ class Companion {
     if(force || Math.abs(x - this.pos.x) > 1 || Math.abs(y - this.pos.y) > 1) {
       this.pos = {x, y};
       this.mineActor.style.transform = `translate(${x}px,${y}px)`;
+      this.fitSay();
     }
     if(this.peerActor && (next === 'chat' || next === 'profile')) {
       const pw = w * 0.92;

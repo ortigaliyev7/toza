@@ -1,8 +1,8 @@
 diff --git a/src/components/chat/topbar.ts b/src/components/chat/topbar.ts
-index b5de47f..8699d91 100644
+index 50599497..2ec690a9 100644
 --- a/src/components/chat/topbar.ts
 +++ b/src/components/chat/topbar.ts
-@@ -711,6 +711,8 @@ export default class ChatTopbar {
+@@ -702,6 +702,8 @@ export default class ChatTopbar {
            return false;
          }
  
@@ -12,11 +12,11 @@ index b5de47f..8699d91 100644
          return fullPeer && 'pFlags' in fullPeer && !!fullPeer.pFlags.translations_disabled;
        }
 diff --git a/src/components/chat/translation.tsx b/src/components/chat/translation.tsx
-index 05b90fa..f258dc8 100644
+index f3661ed5..ac52ba16 100644
 --- a/src/components/chat/translation.tsx
 +++ b/src/components/chat/translation.tsx
-@@ -127,7 +127,7 @@ function TranslationPlateBody(props: {
-     i.compareAndUpdate({args: [i18n(`Language.${peerTranslation().peerLanguage()}`)]});
+@@ -132,7 +132,7 @@ function TranslationPlateBody(props: {
+     i.compareAndUpdate({args: [i18n(`Language.${language}`)]});
    });
  
 -  createEffect(() => props.setHidden(!peerTranslation().shouldShow()));
@@ -24,7 +24,7 @@ index 05b90fa..f258dc8 100644
  
    const listenerSetter = new ListenerSetter();
    const menu = ButtonMenuToggle({
-@@ -140,7 +140,7 @@ function TranslationPlateBody(props: {
+@@ -145,7 +145,7 @@ function TranslationPlateBody(props: {
          const iso2 = await pickLanguage(false);
          peerTranslation().setLanguage(iso2);
        },
@@ -33,8 +33,8 @@ index 05b90fa..f258dc8 100644
      }, {
        icon: 'hand',
        textElement: i.element,
-@@ -149,7 +149,7 @@ function TranslationPlateBody(props: {
-         const language = peerTranslation().peerLanguage();
+@@ -155,7 +155,7 @@ function TranslationPlateBody(props: {
+         if(!language) return;
          setAppSettings('translations', 'doNotTranslate', (arr) => addDoNotTranslateLanguage(arr, language));
        },
 -      verify: isPremium,
@@ -43,10 +43,10 @@ index 05b90fa..f258dc8 100644
      }, {
        icon: 'crossround',
 diff --git a/src/components/sidebarLeft/tabs/language.tsx b/src/components/sidebarLeft/tabs/language.tsx
-index 4cc83f6..3afd6a5 100644
+index a475476c..ba343c6c 100644
 --- a/src/components/sidebarLeft/tabs/language.tsx
 +++ b/src/components/sidebarLeft/tabs/language.tsx
-@@ -29,7 +29,7 @@ const TranslateSection = () => {
+@@ -25,7 +25,7 @@ const TranslateSection = () => {
    return (
      <Section
        name="TranslateMessages"
@@ -55,7 +55,7 @@ index 4cc83f6..3afd6a5 100644
        captionArgs={[anchorCallback(() => {
          hotReloadGuard.showPremiumPopup({feature: 'translations'});
        })]}
-@@ -47,8 +47,8 @@ const TranslateSection = () => {
+@@ -43,8 +43,8 @@ const TranslateSection = () => {
          <RowTsx.Title>{i18n('ShowTranslateButton')}</RowTsx.Title>
        </RowTsx>
        <RowTsx
@@ -67,18 +67,18 @@ index 4cc83f6..3afd6a5 100644
            hotReloadGuard.showPremiumPopup({feature: 'translations'});
          } : undefined}
 diff --git a/src/components/translatableMessage.ts b/src/components/translatableMessage.ts
-index d1f9fea..57f4c21 100644
+index 9f9051cb..e1615fa7 100644
 --- a/src/components/translatableMessage.ts
 +++ b/src/components/translatableMessage.ts
-@@ -10,6 +10,7 @@ import SuperIntersectionObserver from '@helpers/dom/superIntersectionObserver';
- import {processMessageForTranslation} from '@stores/peerLanguage';
+@@ -11,6 +11,7 @@ import {processMessageForTranslation} from '@stores/peerLanguage';
  import createMiddleware from '@helpers/solid/createMiddleware';
  import wrapTextWithEntities from '@lib/richTextProcessor/wrapTextWithEntities';
+ import isLocalMessage from '@appManagers/utils/messages/isLocalMessage';
 +import {tozaTranslateLocal} from '@lib/toza/translate';
  
  const USE_OBSERVER = false;
  
-@@ -140,6 +141,19 @@ export function TranslatableMessageTsx(props: {
+@@ -157,6 +158,19 @@ export function TranslatableMessageTsx(props: {
          return;
        }
  
@@ -99,10 +99,10 @@ index d1f9fea..57f4c21 100644
        props.onError?.(err as ApiError);
      }
 diff --git a/src/hooks/usePeerTranslation.ts b/src/hooks/usePeerTranslation.ts
-index 7b9de51..5e77137 100644
+index 82cdb64c..45bb00fe 100644
 --- a/src/hooks/usePeerTranslation.ts
 +++ b/src/hooks/usePeerTranslation.ts
-@@ -40,7 +40,8 @@ function _usePeerTranslation(peerId: PeerId) {
+@@ -30,7 +30,8 @@ function _usePeerTranslation(peerId: PeerId) {
        return true;
      }
  
@@ -112,7 +112,7 @@ index 7b9de51..5e77137 100644
    };
  
    const shouldShow = createMemo<boolean | undefined>(() => {
-@@ -63,7 +64,8 @@ function _usePeerTranslation(peerId: PeerId) {
+@@ -58,7 +59,8 @@ function _usePeerTranslation(peerId: PeerId) {
      peerLanguage,
      language: (): TranslatableLanguageISO => (appSettings.translations.peers[peerId] || I18n.langCodeNormalized()) as any,
      setLanguage: (lang: string) => setAppSettings('translations', 'peers', peerId, lang),
