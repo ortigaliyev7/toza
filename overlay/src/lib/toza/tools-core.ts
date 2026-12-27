@@ -1,5 +1,6 @@
 // Toza qo'shimcha imkoniyatlari: arxivdan qidirish, statistika, eksport. Hammasi BRAUZERNING ICHIDA (serverga hech narsa yuborilmaydi).
 // Sof mantiq (tweb'ga bog'liq emas): node testlari bilan tekshiriladi.
+// @ts-ignore — kengaytma node testlari uchun kerak (tests/core.test.mjs), yig'ishga ta'siri yo'q
 import {isBlobKey} from './core.ts';
 import type {ArchivedMessage} from './core.ts';
 

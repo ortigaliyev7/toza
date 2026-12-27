@@ -71,8 +71,8 @@ function mount(sel: Sel, plate: HTMLElement, header: HTMLElement, kind: string) 
         const info = await chatInfos(keys, chatCache);
         want = keys.filter((k) => { const c = info.get(k); return c && matchChat(c, f as ChatFilter, now, since); });
       } else {
-        contacts ||= new Map((await loadContacts()).map((c) => [Number(c.id), c]));
-        want = keys.filter((k) => { const c = contacts.get(k); return c && matchContact(c, f as ContactFilter, now); });
+        const all = contacts ||= new Map((await loadContacts()).map((c) => [Number(c.id), c]));
+        want = keys.filter((k) => { const c = all.get(k); return c && matchContact(c, f as ContactFilter, now); });
       }
     } finally { b.classList.remove('busy'); }
     if(!sel.isSelecting) return;

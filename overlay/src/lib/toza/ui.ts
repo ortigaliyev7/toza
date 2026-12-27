@@ -20,7 +20,7 @@ const errText = (e: any) => (e instanceof TozaApiError && e.code === 'error' && 
 const fmtSize = (n: number) => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.ceil(n / 1024) + ' KB';
 const fmtDate = (s: number) => new Date(s * 1000).toLocaleString();
 
-const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & {style?: string} = {}, ...kids: (Node | string)[]) => {
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Omit<Partial<HTMLElementTagNameMap[K]>, 'style'> & {style?: string} = {} as any, ...kids: (Node | string)[]) => {
   const el = document.createElement(tag);
   const {style, ...rest} = props as any;
   Object.assign(el, rest);

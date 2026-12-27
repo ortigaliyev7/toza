@@ -136,6 +136,7 @@ position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align
 .tz-edits-time{font-size:11px;opacity:.6}
 .tz-edits-text{white-space:pre-wrap;word-break:break-word;text-decoration:line-through;text-decoration-color:rgba(232,134,12,.6)}
 .tz-tabbar{display:none}
+@media (max-width:925px){body.is-left-column-shown .tz-chat-float{display:none}}
 @media (max-width:600px){
 .tz-tabbar{display:flex;position:absolute;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:5;height:62px;border-radius:31px;background:color-mix(in srgb,var(--surface-color,#fff) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 4px 18px rgba(0,0,0,.22);padding:4px;gap:2px}
 .tz-tabbar-on #folders-container .scrollable{padding-bottom:84px}
