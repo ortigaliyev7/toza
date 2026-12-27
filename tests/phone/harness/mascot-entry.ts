@@ -1,6 +1,7 @@
 // Tozachi sinov sahifasi (mascot.html): Toza'ning haqiqiy mascot.ts / mascot-core / mascot-svg / mascot-ui kodi + tweb'ga o'xshash
 // soddalashtirilgan chat. Telegram serveri o'rniga: `messages.setTyping` so'rovi sinov tomonidan ikkinchi foydalanuvchi sahifasiga
 // `updateUserTyping` (tweb'dagi `peer_typings` hodisasi) bo'lib yetkaziladi. Ya'ni yuborish/qabul qilish kodi haqiqiy, faqat tarmoq soxta.
+import {dayKey} from '../../../overlay/src/lib/toza/mascot-core';
 import {startMascot, tozachi, setMascotPrefs, mascotPrefs, syncLog} from '../../../overlay/src/lib/toza/mascot';
 import {openMascotSettings} from '../../../overlay/src/lib/toza/mascot-ui';
 import rootScope from './stubs/rootScope';
@@ -9,6 +10,10 @@ const q = new URLSearchParams(location.search);
 const me = Number(q.get('me') || 1), peer = Number(q.get('peer') || (me === 1 ? 2 : 1));
 const NAMES: Record<number, string> = {1: 'Aziza', 2: 'Bekzod', 3: 'Guruh: Do\'stlar'};
 (rootScope as any).myId = me;
+// Yangi o'rnatishda Tozachi o'chiq; sinovlar uchun yoqilgan holda boshlaymiz (?yangi=1 — haqiqiy yangi o'rnatish)
+// Kunlik salom va bayram tabrigi hodisalar sinoviga aralashmasin (?salom=1 — odatdagidek salomlashadi)
+if(!q.get('salom')) localStorage.setItem('toza_mascot_hello', dayKey(new Date()));
+if(!q.get('yangi') && !localStorage.getItem('toza_mascot')) localStorage.setItem('toza_mascot', JSON.stringify({behavior: {on: true, ...(q.get('qachon') ? {where: q.get('qachon')} : {})}}));
 
 // ---- tweb appImManager o'rnida: peer_changed
 const imListeners: ((c: any) => void)[] = [];

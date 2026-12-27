@@ -9,8 +9,9 @@ const test = base.extend<{tz: Page; errors: string[]}>({
   errors: async({}, use) => { await use([]); },
   tz: async({page, errors}, use) => {
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto('/mascot.html');
+    await page.goto('/mascot.html?qachon=always');              // hodisalar sinovi «Doim» rejimida; «Kerak paytda» alohida sinovda
     await page.waitForFunction(() => (window as any).__tz?.ready);
+    await expect(page.locator('.tzc-actor').first()).not.toHaveClass(/tzc-gone/);     // chiqib bo'lgach (yashirinligida hodisalarga javob bermaydi)
     await use(page);
     expect(errors, 'sahifada JS xatosi bo\'lmasligi kerak').toEqual([]);
   }
@@ -20,18 +21,19 @@ const tz = (p: Page, fn: string, ...a: any[]) => p.evaluate(([f, args]) => (wind
 const stateIs = (p: Page, s: string | RegExp, who: 'mine' | 'peer' = 'mine') =>
   expect.poll(async() => (await snap(p))[who]?.state, {timeout: 6000, message: `${who} holati ${s}`}).toMatch(s);
 
-test('doim tirik: uyg\'onib salomlashadi, nafas oladi, ko\'z qisadi, ekranga sig\'adi', async({tz: p}, info) => {
-  await stateIs(p, /wake|greet/);
+test('doim tirik: uyg\'onib salomlashadi, nafas oladi, ko\'z qisadi, ekranga sig\'adi', async({page: p}, info) => {
+  await p.goto('/mascot.html?qachon=always&salom=1');
+  await p.waitForFunction(() => (window as any).__tz?.ready);
+  await stateIs(p, 'greet');
   const actor = p.locator('.tzc-actor').first();
   await expectOnScreen(p, actor, 'Tozachi');
-  // nafas olish animatsiyasi doim ishlaydi (statik rasm emas)
-  const anim = await p.evaluate(() => getComputedStyle(document.querySelector('.tzc-squash')!).animationName);
-  expect(anim).toBe('tzc-breathe');
-  // ko'z qisish: 7 s ichida kamida bir marta
-  await expect.poll(() => p.evaluate(() => new Promise<boolean>((r) => {
-    const el = document.querySelector('.tzc')!; const o = new MutationObserver(() => { if(el.classList.contains('tzc-blink')) { o.disconnect(); r(true); } });
-    o.observe(el, {attributes: true}); setTimeout(() => { o.disconnect(); r(false); }, 7000);
-  })), {timeout: 9000}).toBe(true);
+  // 3D personaj chizilgan va doim harakatda: ketma-ket kadrlar bir xil emas (statik rasm emas)
+  const px = () => p.evaluate(() => { const c = document.querySelector<HTMLCanvasElement>('.tzc-actor .tzc-gl')!, d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; let ink = 0, sum = 0; for(let i = 0; i < d.length; i += 4) { if(d[i + 3] > 200) ink++; sum = (sum * 31 + d[i]) | 0; } return [ink / (d.length / 4), sum]; });
+  await expect.poll(async() => (await px())[0], {timeout: 15_000}).toBeGreaterThan(0.1);
+  await stateIs(p, 'idle');
+  const a0 = (await px())[1];
+  await p.waitForTimeout(600);
+  expect((await px())[1]).not.toBe(a0);
   await stateIs(p, 'idle');
   await shot(p, info, 'tozachi-chatlar');
   // chatlar ro'yxatidagi qatorlar Tozachi ostida qolmaydi (pastda joy ajratilgan)
@@ -138,17 +140,17 @@ test('hissiyotlar paneli: tegish → 11 hissiyot va birgalikdagi harakatlar, tan
 });
 
 test('shaxsiylashtirish: rang, aksessuar, xarakter — darhol ko\'rinadi va saqlanadi', async({tz: p}, info) => {
-  await tz(p, 'openSettings');
+  await tz(p, 'openSettings', 'more');
   const pop = p.locator('.tz-pop');
   await expect(pop.locator('.tzc-preview .tzc')).toBeVisible();
-  await pop.locator('.tzc-sw[data-v="#F472B6"]').click();
+  await pop.getByRole('radiogroup', {name: 'Bezak rangi'}).locator('.tzc-sw[data-v="#F472B6"]').click();
   await pop.locator('.tz-seg button', {hasText: 'Shlyapa'}).click();
   await pop.getByText('Ko\'zoynak').click();
   await pop.locator('.tz-seg button', {hasText: 'Faol'}).click();
   const prefs = await tz(p, 'prefs');
   expect(prefs.look).toMatchObject({accent: '#F472B6', hat: 'hat', glasses: true, character: 'active'});
   expect(await p.evaluate(() => getComputedStyle(document.querySelector('.tzc-actor .tzc')!).getPropertyValue('--tzc-accent').trim())).toBe('#F472B6');
-  expect(await p.locator('.tzc-actor .tzc-glasses').count()).toBe(1);
+  expect(await p.evaluate(() => (window as any).__tz.m().mine.model.input.look.glasses)).toBe(true);
   await pop.locator('.tzc-test button', {hasText: 'Yurakcha'}).click();
   await shot(p, info, 'tozachi-sozlash');
   // qayta yuklangach ham saqlangan
@@ -167,14 +169,19 @@ test('Reduce Motion: harakat to\'xtaydi, yuz ifodasi qoladi', async({tz: p}) => 
   await tz(p, 'setPrefs', {behavior: {motion: 'reduced'}});
   await expect(p.locator('.tzc-actor').first()).toHaveClass(/tzc-static/);
   await stateIs(p, 'idle');
-  expect(await p.evaluate(() => getComputedStyle(document.querySelector('.tzc-actor .tzc-squash')!).animationName)).toBe('none');
+  const pic = () => p.evaluate(() => document.querySelector<HTMLCanvasElement>('.tzc-actor .tzc-gl')!.toDataURL());
+  await expect.poll(() => p.evaluate(() => (window as any).__tz.m().mine.model.cv.width), {timeout: 15_000}).not.toBe(300);
+  await p.waitForTimeout(1500);
+  const still = await pic();
+  await p.waitForTimeout(500);
+  expect(await pic()).toBe(still);
   await tz(p, 'openChat', 2);
   await tz(p, 'type', 'Salom');
   await stateIs(p, 'typing');
 });
 
 // ---------------------------------------------------------------- ikki foydalanuvchi
-async function pair(browser: Browser, info: TestInfo) {
+async function pair(browser: Browser, info: TestInfo, mode = 'always') {
   const use: any = info.project.use;
   const mk = async(me: number) => {
     const ctx = await browser.newContext({viewport: use.viewport, userAgent: use.userAgent, isMobile: use.isMobile, hasTouch: use.hasTouch, deviceScaleFactor: 1, baseURL: use.baseURL});
@@ -192,8 +199,8 @@ async function pair(browser: Browser, info: TestInfo) {
   await wire(A, B); await wire(B, A);
   // turli ko'rinish: B — pushti, shlyapali
   await B.page.addInitScript(() => { if(!localStorage.getItem('toza_mascot')) localStorage.setItem('toza_mascot', JSON.stringify({look: {accent: '#F472B6', hat: 'hat', body: '#FFF1E3'}, u: 1})); });
-  await A.page.goto('/mascot.html?me=1&peer=2');
-  await B.page.goto('/mascot.html?me=2&peer=1');
+  await A.page.goto(`/mascot.html?me=1&peer=2&qachon=${mode}`);
+  await B.page.goto(`/mascot.html?me=2&peer=1&qachon=${mode}`);
   for(const x of [A, B]) await x.page.waitForFunction(() => (window as any).__tz?.ready);
   return {A, B};
 }
@@ -208,7 +215,7 @@ test('ikki foydalanuvchi: salomlashish, qo\'l silkitish va javob, yurakcha, birg
   await expect.poll(async() => (await snap(a)).peer && !(await snap(a)).peer.gone, {timeout: 8000}).toBe(true);
   await expect.poll(async() => (await snap(b)).peer && !(await snap(b)).peer.gone, {timeout: 8000}).toBe(true);
   expect(await a.evaluate(() => getComputedStyle(document.querySelector('.tzc-peer .tzc')!).getPropertyValue('--tzc-accent').trim()), 'A ekranida B ning pushti Tozachisi').toBe('#F472B6');
-  expect(await a.locator('.tzc-peer .tzc-p').count()).toBeGreaterThan(0);
+  expect(await a.locator('.tzc-peer .tzc-gl').count()).toBe(1);
   await a.waitForTimeout(2500);
 
   // 1-holat: A qo'l silkitadi → B da A ning Tozachisi silkitadi, B niki javob beradi → A da B ning Tozachisi javob silkitadi
@@ -252,7 +259,7 @@ test('ikki foydalanuvchi: salomlashish, qo\'l silkitish va javob, yurakcha, birg
     expect(s.a).toBe('sendMessageEmojiInteraction');
     expect(Object.keys(s.data).sort()).toEqual(['a', 'tozachi', 'v']);
     expect(s.data.a).toEqual([]);
-    for(const k of Object.keys(s.data.tozachi)) expect(['k', 'n', 'r', 'e', 'l']).toContain(k);
+    for(const k of Object.keys(s.data.tozachi)) expect(['k', 'n', 'r', 'e', 'l', 'm', 'nm', 't']).toContain(k);
   }
 
   // xayrlashish: B «xayr» → A da B ning Tozachisi silkitib ketadi
@@ -346,7 +353,7 @@ test('ovozli xabar: og\'iz ovoz balandligiga qarab ochiladi', async({tz: p}) => 
 });
 
 test('yutuqlar va Premium: qulflangan aksessuar tanlanmaydi, sababi yoziladi', async({tz: p}, info) => {
-  await tz(p, 'openSettings');
+  await tz(p, 'openSettings', 'more');
   const pop = p.locator('.tz-pop');
   await pop.locator('.tz-seg button', {hasText: 'Toj'}).click();
   await expect(pop).toContainText('Toza Premium');
@@ -357,20 +364,20 @@ test('yutuqlar va Premium: qulflangan aksessuar tanlanmaydi, sababi yoziladi', a
   // Premium bor → toj tanlanadi
   await p.evaluate(() => localStorage.setItem('toza_biz_paid', '1'));
   await pop.locator('.tz-x').click();
-  await tz(p, 'openSettings');
+  await tz(p, 'openSettings', 'more');
   await p.locator('.tz-pop .tz-seg button', {hasText: 'Toj'}).click();
   expect((await tz(p, 'prefs')).look.hat).toBe('crown');
   await shot(p, info, 'tozachi-yutuqlar');
 });
 
-test('bayram: Yangi yilda Qor bobo qalpog\'i (o\'chirsa — oddiy)', async({tz: p}) => {
-  await p.clock.setFixedTime(new Date(2026, 11, 31, 12));
-  await p.reload();
+test('bayram: Yangi yilda Qor bobo qalpog\'i (o\'chirsa — oddiy)', async({page: p}) => {
+  await p.clock.setSystemTime(new Date(2026, 11, 31, 12));
+  await p.goto('/mascot.html?salom=1');
   await p.waitForFunction(() => (window as any).__tz?.ready);
-  await expect(p.locator('.tzc-actor').first().locator('.tzc-snow')).toHaveCount(1);
+  expect(await p.evaluate(() => (window as any).__tz.m().mine.look.hat)).toBe('santa');
   await expect(p.locator('.tzc-say.on')).toContainText('Yangi yil', {timeout: 5000});
   await tz(p, 'setPrefs', {behavior: {holidays: false}});
-  await expect(p.locator('.tzc-actor').first().locator('.tzc-snow')).toHaveCount(0);
+  expect(await p.evaluate(() => (window as any).__tz.m().mine.look.hat)).toBe('none');
 });
 
 test('stikerlar: 16 ta rasm chiziladi va Telegram\'ga to\'plam bo\'lib yuboriladi', async({tz: p}, info) => {
@@ -386,4 +393,220 @@ test('stikerlar: 16 ta rasm chiziladi va Telegram\'ga to\'plam bo\'lib yuborilad
   const create = calls.find((c: any) => c[0] === 'stickers.createStickerSet')[1];
   expect(create).toMatchObject({n: 16, emoji: '👋', user: 'inputUserSelf'});
   expect(create.short).toMatch(/^tozachi_[a-z][a-z0-9]*$/);
+});
+
+test('oddiy sozlash: tayyor Tozachi bir bosishda, ism qo\'yiladi, qolgani yashirin bo\'limda', async({tz: p}, info) => {
+  await tz(p, 'openSettings');
+  const pop = p.locator('.tz-pop');
+  await expect(pop.locator('.tzc-preset')).toHaveCount(6);
+  await expect(pop.locator('details.tzc-more')).not.toHaveAttribute('open', '');
+  await expect(pop.locator('.tz-seg button', {hasText: 'Shlyapa'})).toBeHidden();
+  await pop.locator('.tzc-preset', {hasText: 'Musiqachi'}).click();
+  expect((await tz(p, 'prefs')).look).toMatchObject({headphones: true, accent: '#FB923C'});
+  await expect(pop.locator('.tzc-preset', {hasText: 'Musiqachi'})).toHaveClass(/on/);
+  await pop.getByRole('radio', {name: 'Kam', exact: true}).click();
+  expect((await tz(p, 'prefs')).behavior).toMatchObject({intensity: 'low', speed: 0.8});
+  await pop.locator('.tzc-name').fill('  Dumbul <3 ');
+  await pop.locator('.tzc-name').press('Enter');
+  await pop.locator('.tzc-name').blur();
+  await expect.poll(async() => (await tz(p, 'prefs')).behavior.name).toBe('Dumbul 3');
+  await expect(p.locator('.tzc-actor').first()).toHaveAttribute('aria-label', /^Dumbul 3/);
+  await shot(p, info, 'tozachi-oddiy-sozlash');
+  await pop.locator('details.tzc-more summary').click();
+  await expect(pop.locator('.tz-seg button', {hasText: 'Shlyapa'})).toBeVisible();
+});
+
+test('o\'z rasmidan Tozachi: yuklangan rasm foni olib tashlanadi va Tozachi o\'rnida harakatlanadi', async({tz: p}, info) => {
+  // sinov rasmi: oq fonda ko'k «personaj» (doira), ichida oq ko'z
+  const png = await p.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 300; c.height = 300;
+    const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, 300, 300);
+    g.fillStyle = '#1E6BFF'; g.beginPath(); g.arc(150, 160, 100, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(120, 140, 16, 0, Math.PI * 2); g.fill();
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await tz(p, 'openSettings');
+  const pop = p.locator('.tz-pop');
+  await pop.locator('input[type=file]').setInputFiles({name: 'qahramon.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')});
+  await expect(pop).toContainText('Tayyor!', {timeout: 8000});
+  const img = (await tz(p, 'prefs')).img as string;
+  expect(img).toMatch(/^data:image\/(webp|png);base64,/);
+  // fon shaffof: burchak piksel alfa = 0, markaz to'liq
+  const alpha = await p.evaluate(async(src) => {
+    const im = new Image(); im.src = src; await im.decode();
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const g = c.getContext('2d')!; g.drawImage(im, 0, 0);
+    return [g.getImageData(0, 0, 1, 1).data[3], g.getImageData(im.width >> 1, im.height >> 1, 1, 1).data[3], im.width];
+  }, img);
+  expect(alpha[0]).toBeLessThan(20);
+  expect(alpha[1]).toBe(255);
+  expect(alpha[2]).toBeLessThanOrEqual(256);
+  await expect(p.locator('.tzc-actor .tzc-img')).toHaveCount(1);
+  await expect(p.locator('.tzc-actor .tzc-gl')).toHaveCount(0);
+  await pop.locator('.tz-x').click();
+  await expect(p.locator('.tzc-actor').first()).not.toHaveClass(/tzc-gone/);
+  // hissiyot: rasm o'zgarmaydi, yonida belgi chiqadi; harakat (sakrash) ishlaydi
+  await stateIs(p, 'idle');
+  await p.evaluate(() => (window as any).__tz.m().emotion('love'));
+  await expect(p.locator('.tzc-actor .tzc-badge.on text')).toHaveText('😍');
+  await shot(p, info, 'tozachi-oz-rasmi');
+  // qaytarish
+  await tz(p, 'openSettings');
+  await p.locator('.tz-pop button', {hasText: 'Chizilgan Tozachiga qaytish'}).click();
+  await expect(p.locator('.tzc-actor .tzc-img')).toHaveCount(0);
+  expect((await tz(p, 'prefs')).img).toBe('');
+});
+
+test('erkin sayr: bo\'sh turganda chatlar ro\'yxati bo\'ylab yurib boradi', async({tz: p}) => {
+  await stateIs(p, 'idle');
+  const x0 = (await snap(p)).mine.rect.x;
+  await p.evaluate(() => (window as any).__tz.m().walkTo(1));
+  await expect.poll(async() => (await snap(p)).mine.motion).toBe('walk');
+  await expect.poll(async() => (await snap(p)).mine.rect.x, {timeout: 6000}).toBeGreaterThan(x0 + 60);
+  await stateIs(p, 'idle');
+  const r = (await snap(p)).mine.rect;
+  await expectOnScreen(p, p.locator('.tzc-actor').first(), 'Tozachi');
+  expect(r.x + r.width).toBeLessThanOrEqual(p.viewportSize()!.width);
+});
+
+test('ikki foydalanuvchi: Tozachi mehmonga boradi — A ekranidan chiqib, B telefonida gapni aytadi va qaytadi', async({browser}, info) => {
+  const {A, B} = await pair(browser, info);
+  const a = A.page, b = B.page;
+  await a.evaluate(() => (window as any).__tz.setPrefs({behavior: {name: 'Dumbul'}}));
+  await tz(a, 'openChat', 2);
+  await tz(b, 'openChat', 1);
+  await expect.poll(async() => (await snap(a)).peer && !(await snap(a)).peer.gone, {timeout: 8000}).toBe(true);
+  await a.waitForTimeout(1500);
+  await a.locator('.tzc-actor').first().click();
+  await expect(a.locator('.tzc-sheet.on')).toContainText('Dumbul mehmonga borsin');
+  await a.locator('.tzc-sheet .tzc-chip', {hasText: 'Seni sog\'indim'}).click();
+  // A: Tozachi ekrandan chiqib ketadi
+  await expect.poll(async() => (await snap(a)).mine.rect.x, {timeout: 5000}).toBeGreaterThan(a.viewportSize()!.width);
+  // B: mehmon kiradi, ismi va gapi ko'rinadi, B ning Tozachisi quvonadi
+  const guest = b.locator('.tzc-guest');
+  await expect(guest).toHaveCount(1, {timeout: 5000});
+  await expect(guest.locator('.tzc-tag')).toContainText('Dumbul');
+  await expect(guest.locator('.tzc-say')).toContainText('Seni sog\'indim', {timeout: 5000});
+  await expect.poll(async() => (await snap(b)).log.some((l: any) => l.k === 'visit' && l.dir === 'in')).toBe(true);
+  await shot(b, info, 'mehmon-tozachi-B');
+  // mehmon qaytib ketadi, A niki joyiga qaytadi
+  await expect(guest).toHaveCount(0, {timeout: 9000});
+  await expect.poll(async() => (await snap(a)).mine.rect.x, {timeout: 9000}).toBeLessThan(a.viewportSize()!.width);
+  await expect(a.locator('.tzc-say')).toContainText('Yetkazdim', {timeout: 6000});
+  for(const x of [A, B]) { expect(x.errors).toEqual([]); await x.ctx.close(); }
+});
+
+test('oson o\'chirish/yoqish: paneldan «O\'chirish», uzoq bosib yashirish, «Qaytarish» bilan darrov qaytadi', async({tz: p}, info) => {
+  await stateIs(p, 'idle');
+  await p.locator('.tzc-actor').first().click();
+  await p.locator('.tzc-sheet.on button', {hasText: 'O\'chirish'}).click();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(true);
+  expect((await tz(p, 'prefs')).behavior.on).toBe(false);
+  await expect(p.locator('.tzc-toast.on')).toContainText('o\'chirildi');
+  await shot(p, info, 'tozachi-ochirildi');
+  await p.locator('.tzc-toast button', {hasText: 'Qaytarish'}).click();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(false);
+  // uzoq bosish → 1 soatga yashiriladi, «Qaytarish» bilan qaytadi
+  const box = (await p.locator('.tzc-actor').first().boundingBox())!;
+  await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await p.mouse.down(); await p.waitForTimeout(900); await p.mouse.up();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(true);
+  await expect(p.locator('.tzc-toast.on')).toContainText('1 soatga');
+  await p.locator('.tzc-toast button', {hasText: 'Qaytarish'}).click();
+  await expect.poll(async() => (await snap(p)).mine.gone).toBe(false);
+});
+
+test('yangi o\'rnatishda Tozachi o\'chiq, sozlamadan yoqilsa chiqadi, tanlov saqlanadi', async({page}, info) => {
+  await page.goto('/mascot.html?yangi=1');
+  await page.waitForFunction(() => (window as any).__tz?.ready);
+  expect(await page.evaluate(() => (window as any).__tz.prefs().behavior.on)).toBe(false);
+  await expect.poll(async() => (await snap(page)).screen).toBe('hidden');
+  await expect.poll(async() => (await snap(page)).mine?.gone ?? true).toBe(true);
+  await shot(page, info, 'tozachi-yangi-ochiq-emas');
+  await tz(page, 'setPrefs', {behavior: {on: true}});
+  await expect.poll(async() => (await snap(page)).mine?.gone).toBe(false);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__tz?.ready);
+  expect(await page.evaluate(() => (window as any).__tz.prefs().behavior.on)).toBe(true);
+});
+
+test('kerak paytda: chat, profil, sozlamalar, yangiliklar va oynalarda chiqmaydi; chatlar ro\'yxatida jim turadi', async({page: p}, info) => {
+  await p.goto('/mascot.html');                                  // odatiy rejim
+  await p.waitForFunction(() => (window as any).__tz?.ready);
+  expect((await tz(p, 'prefs')).behavior).toMatchObject({where: 'calm', roam: false});
+  const gone = async() => (await snap(p)).mine.gone;
+  await expect.poll(gone).toBe(false);
+  await stateIs(p, 'idle');
+  await p.waitForTimeout(700);
+  await shot(p, info, 'tozachi-3d-chatlar');
+  const home = (await snap(p)).mine.rect;
+  // boshqa chatlarga xabar kelishi va zaxira uni bezovta qilmaydi
+  await p.evaluate(() => (window as any).__tz.incoming(7, 'salom'));
+  await tz(p, 'backup', 'start');
+  await p.waitForTimeout(900);
+  expect((await snap(p)).mine.state).toBe('idle');
+  await tz(p, 'backup', 'done');
+  // «Yangiliklar», «Profil» sahifasi, arxiv va oynalar ustida turmaydi (ilgari turardi)
+  for(const cls of ['tz-fd', 'tz-mp', 'sidebar-slider-item active', 'popup active']) {
+    await p.evaluate((c) => { const e = document.createElement('div'); e.className = c; e.id = 'sinov-qatlam'; document.querySelector('#column-left')!.append(e); }, cls);
+    await expect.poll(gone, {message: cls}).toBe(true);
+    await p.evaluate(() => document.getElementById('sinov-qatlam')!.remove());
+    await expect.poll(gone, {message: cls + ' yopilgach'}).toBe(false);
+  }
+  await tz(p, 'settings', true);
+  await expect.poll(gone).toBe(true);
+  await tz(p, 'settings', false);
+  await expect.poll(gone).toBe(false);
+  if(p.viewportSize()!.width <= 600) {
+    await tz(p, 'openChat', 2);
+    await expect.poll(gone).toBe(true);
+    // chatda yozish, yuborish, javob: baribir chiqmaydi
+    await tz(p, 'type', 'Salom'); await tz(p, 'send'); await tz(p, 'incoming', 2, 'Yaxshi');
+    await p.waitForTimeout(700);
+    expect(await gone()).toBe(true);
+    // tez-tez kirib-chiqilganda miltillamaydi: chatga qaytib kirsa, orada chiqib ulgurmaydi
+    await tz(p, 'back'); await p.waitForTimeout(150); await tz(p, 'openChat', 3);
+    await p.waitForTimeout(600);
+    expect(await gone()).toBe(true);
+    await tz(p, 'back');
+  }
+  await expect.poll(gone).toBe(false);
+  await stateIs(p, 'idle');
+  // o'z joyida turibdi (ekran bo'ylab uchib kelmagan)
+  const r = (await snap(p)).mine.rect;
+  expect(Math.abs(r.x - home.x) + Math.abs(r.y - home.y)).toBeLessThan(3);
+});
+
+test('kerak paytda: salomlashish kuniga bir marta, qayta ochilganda jim', async({page: p}) => {
+  await p.goto('/mascot.html?salom=1');
+  await p.waitForFunction(() => (window as any).__tz?.ready);
+  await stateIs(p, 'greet');
+  await p.reload();
+  await p.waitForFunction(() => (window as any).__tz?.ready);
+  await p.waitForTimeout(1800);
+  expect((await snap(p)).mine.state).toBe('idle');
+  expect(await p.locator('.tzc-say.on').count()).toBe(0);
+});
+
+test('kerak paytda: chatda sherikning Tozachisi kelsa chiqadi; o\'chirilgan bo\'lsa sherikniki ham chiqmaydi', async({browser}, info) => {
+  const {A, B} = await pair(browser, info, 'calm');
+  const a = A.page, b = B.page;
+  await tz(a, 'openChat', 2); await tz(b, 'openChat', 1);
+  await expect.poll(async() => (await snap(a)).peer && !(await snap(a)).peer.gone && !(await snap(a)).mine.gone, {timeout: 8000}).toBe(true);
+  await a.waitForTimeout(900);
+  await shot(a, info, 'ikki-tozachi-3d');
+  await tz(a, 'setPrefs', {behavior: {on: false}});
+  await expect.poll(async() => (await snap(a)).mine.gone).toBe(true);
+  await b.evaluate(() => (window as any).__tz.m().action('wave'));
+  await a.waitForTimeout(700);
+  expect((await snap(a)).peer?.gone ?? true).toBe(true);
+  for(const x of [A, B]) { expect(x.errors).toEqual([]); await x.ctx.close(); }
+});
+
+test('WebGL yo\'q qurilmada oddiy (SVG) Tozachi ko\'rinadi', async({page: p}) => {
+  await p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; (HTMLCanvasElement.prototype as any).getContext = function(t: string, ...a: any[]) { return /webgl/.test(t) ? null : (g as any).call(this, t, ...a); }; });
+  await p.goto('/mascot.html');
+  await p.waitForFunction(() => (window as any).__tz?.ready);
+  await expect(p.locator('.tzc-actor .tzc-svg')).toHaveCount(1);
+  await expect(p.locator('.tzc-actor .tzc-gl')).toHaveCount(0);
 });

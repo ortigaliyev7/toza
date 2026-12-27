@@ -1,6 +1,6 @@
 // Tozachi personajining yagona vektor dizayni (SVG). Barcha holatlar shu bitta personajdan: ko'z, og'iz, qosh, qo'l va
 // narsalar alohida qatlamlar, CSS (`mascot-css.ts`) ularni `data-*` atributlari bo'yicha almashtiradi va harakatlantiradi.
-// Uslub: oq tomchi shaklidagi tana, tepada firuza «to'lqin», peshonada yulduzcha, bo'ynida bandana (Toza belgisiga mos).
+// Uslub: katta oq yumaloq bosh, ustida bezak rangidagi «soch» to'lqini, katta yaltiroq ko'zlar, yonoqda qizillik, bo'ynida bandana.
 import type {Face, Look} from './mascot-core';
 
 /** Yuz ifodasi → ko'z / og'iz / qosh varianti. */
@@ -35,18 +35,23 @@ export function luminance(hex: string): number {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 
-const HEAD: Record<Look['shape'], {d: string; crest: string; top: number; mark: number}> = {
+// Bosh: oq yumaloq yuz + ustida bezak rangidagi «soch» to'lqini (Toza belgisidagi tomchi uchi). top = shlyapa o'rni.
+const FACE_D = 'M60 26C86 26 103 42 103 64C103 88 85 101 60 101C35 101 17 88 17 64C17 42 34 26 60 26Z';
+const HEAD: Record<Look['shape'], {d: string; crest: string; shine: string; top: number; mark: number}> = {
   drop: {
-    d: 'M60 8C66 22 94 34 94 62C94 84 79 96 60 96C41 96 26 84 26 62C26 38 50 26 60 8Z',
-    crest: 'M60 8C72 18 92 30 93 54C86 40 74 33 63 32C70 25 67 16 60 8ZM58 14C55 20 50 24 46 27C52 22 55 18 58 14Z', top: 26, mark: 42
+    d: FACE_D,
+    crest: 'M19 74C11 50 22 31 42 25C55 21 64 19 70 11C73 7 71 3 66 1C79 1 88 9 86 22C97 28 103 40 103 54C93 40 78 35 62 37C46 39 33 48 29 62C27 68 24 72 19 74Z',
+    shine: 'M38 33C47 27 58 26 66 25', top: 22, mark: 46
   },
   round: {
-    d: 'M60 20C83 20 96 37 96 60C96 83 80 96 60 96C40 96 24 83 24 60C24 37 37 20 60 20Z',
-    crest: 'M58 21C55 12 62 4 74 5C67 9 65 14 66 21C70 15 77 13 84 16C76 18 72 22 70 27C66 24 62 22 58 21Z', top: 22, mark: 40
+    d: FACE_D,
+    crest: 'M20 68C14 46 30 28 52 26C56 18 62 12 72 12C66 16 64 21 65 26C86 28 102 42 102 58C92 44 77 38 60 39C45 40 32 48 27 60C25 64 23 67 20 68Z',
+    shine: 'M37 35C46 30 54 28 62 28', top: 24, mark: 47
   },
   tall: {
-    d: 'M60 3C68 19 90 31 90 62C90 86 77 98 60 98C43 98 30 86 30 62C30 33 52 21 60 3Z',
-    crest: 'M60 3C71 14 89 28 89 54C83 38 73 30 63 29C69 21 66 12 60 3Z', top: 22, mark: 40
+    d: 'M60 20C88 20 102 40 102 64C102 89 84 102 60 102C36 102 18 89 18 64C18 40 32 20 60 20Z',
+    crest: 'M18 74C10 46 22 24 44 19C56 16 62 9 64 0C76 4 82 12 80 19C96 26 103 40 102 56C92 40 77 33 61 35C45 37 32 47 28 62C26 68 23 72 18 74Z',
+    shine: 'M37 28C46 22 55 20 62 19', top: 18, mark: 46
   }
 };
 const MARK: Record<Look['mark'], (y: number) => string> = {
@@ -55,20 +60,23 @@ const MARK: Record<Look['mark'], (y: number) => string> = {
   moon: (y) => `<path class="tzc-acc" d="M63 ${y - 6}A6.5 6.5 0 1 0 63 ${y + 6}A5 5 0 1 1 63 ${y - 6}Z"/>`,
   none: () => ''
 };
-const EYE_SIZE: Record<Look['eyes'], [number, number]> = {round: [6, 6], oval: [5, 7.5], big: [6.6, 8.6], calm: [4.4, 5.2]};
+const EYE_SIZE: Record<Look['eyes'], [number, number]> = {round: [6.2, 6.6], oval: [5.6, 7.4], big: [6.6, 8.4], calm: [4.8, 5.4]};
+let uid = 0;
 
 function eyesOpen(l: Look, big = false) {
   const [rx0, ry0] = EYE_SIZE[l.eyes];
   const k = big ? 1.18 : 1, rx = rx0 * k, ry = ry0 * k;
   const one = (x: number) => `<g class="tzc-eye"><ellipse class="tzc-iris" cx="${x}" cy="63" rx="${rx}" ry="${ry}"/>` +
-    `<circle class="tzc-hl" cx="${x + rx * 0.35}" cy="${63 - ry * 0.4}" r="${Math.max(1.5, rx * 0.34)}"/>` +
-    (l.eyes === 'big' || big ? `<circle class="tzc-hl" cx="${x - rx * 0.35}" cy="${63 + ry * 0.4}" r="${Math.max(0.9, rx * 0.17)}"/>` : '') + '</g>';
+    `<ellipse class="tzc-irisglow" cx="${x}" cy="${63 + ry * 0.48}" rx="${rx * 0.62}" ry="${ry * 0.3}"/>` +
+    `<circle class="tzc-hl" cx="${x + rx * 0.3}" cy="${63 - ry * 0.36}" r="${Math.max(1.6, rx * 0.4)}"/>` +
+    `<circle class="tzc-hl" cx="${x - rx * 0.36}" cy="${63 + ry * 0.22}" r="${Math.max(0.8, rx * 0.15)}"/>` + '</g>';
   return one(47) + one(73);
 }
 
 /** Personaj SVG'si (ichki qismi). Ranglar CSS o'zgaruvchilarida: `--tzc-body`, `--tzc-accent`, `--tzc-eye`, `--tzc-line`. */
-export function mascotSvg(l: Look, idPrefix = 'tzc'): string {
+export function mascotSvg(l: Look, idPrefix = 'tzc', img = ''): string {
   const head = HEAD[l.shape];
+  const gid = `${idPrefix}${++uid}`;
   const v = (kind: string, name: string, body: string) => `<g class="tzc-v" data-${kind}="${name}">${body}</g>`;
   const eyes = [
     v('e', 'open', `<g class="tzc-look">${eyesOpen(l)}</g>`),
@@ -80,7 +88,7 @@ export function mascotSvg(l: Look, idPrefix = 'tzc'): string {
   ].join('');
   const mouths = [
     v('m', 'smile', '<path class="tzc-stroke" d="M54 76Q60 82 66 76"/>'),
-    v('m', 'grin', '<path class="tzc-mouth" d="M52.5 74.5Q60 86 67.5 74.5Z"/><path class="tzc-tongue" d="M56 80.5Q60 77.5 64 80.5Q60 84 56 80.5Z"/>'),
+    v('m', 'grin', '<path class="tzc-mouth" d="M52.5 74.6Q60 73.2 67.5 74.6Q67 84.6 60 84.6Q53 84.6 52.5 74.6Z"/><path class="tzc-tongue" d="M55.6 81.6Q60 77.8 64.4 81.6Q62.6 84.4 60 84.4Q57.4 84.4 55.6 81.6Z"/>'),
     v('m', 'small', '<path class="tzc-stroke" d="M56.5 77Q60 79.5 63.5 77"/>'),
     v('m', 'o', '<ellipse class="tzc-mouth" cx="60" cy="78" rx="3.2" ry="4"/>'),
     v('m', 'flat', '<path class="tzc-stroke" d="M56 78H64"/>'),
@@ -98,17 +106,18 @@ export function mascotSvg(l: Look, idPrefix = 'tzc'): string {
   const cheeks = `<g class="tzc-cheeks${l.extra === 'blush' ? ' tzc-always' : ''}"><ellipse cx="39" cy="73" rx="5" ry="2.8"/><ellipse cx="81" cy="73" rx="5" ry="2.8"/></g>`;
 
   const neck: Record<Look['neck'], string> = {
-    bandana: '<path class="tzc-acc tzc-edge" d="M35 87Q60 99 85 87L82 95Q60 105 38 95Z"/><path class="tzc-acc tzc-edge" d="M50 96L60 112L70 96Q60 100 50 96Z"/><path class="tzc-hl" d="M60 100.5Q60.7 102.8 63 103.5Q60.7 104.2 60 106.5Q59.3 104.2 57 103.5Q59.3 102.8 60 100.5Z"/>',
-    scarf: '<path class="tzc-acc tzc-edge" d="M34 87Q60 100 86 87L85 96Q60 107 35 96Z"/><path class="tzc-acc tzc-edge tzc-tail" d="M72 96L80 114L72 116L66 99Z"/>',
-    bow: '<path class="tzc-acc tzc-edge" d="M60 97L48 91V103ZM60 97L72 91V103Z"/><circle class="tzc-acc tzc-edge" cx="60" cy="97" r="3"/>',
+    bandana: '<path class="tzc-acc tzc-edge" d="M33 94Q60 108 87 94L84 103Q60 115 36 103Z"/><path class="tzc-acc tzc-edge" d="M47 104L60 120L73 104Q60 110 47 104Z"/><path class="tzc-hl" d="M62 106Q62.8 109 66 110Q62.8 111 62 114Q61.2 111 58 110Q61.2 109 62 106Z"/>',
+    scarf: '<path class="tzc-acc tzc-edge" d="M32 94Q60 109 88 94L86 104Q60 116 34 104Z"/><path class="tzc-acc tzc-edge tzc-tail" d="M33 101Q20 102 12 112Q24 112 34 107Z"/>',
+    bow: '<path class="tzc-acc tzc-edge" d="M60 105L47 98V112ZM60 105L73 98V112Z"/><circle class="tzc-acc tzc-edge" cx="60" cy="105" r="3.4"/>',
     none: ''
   };
   const outfit: Record<Look['outfit'], string> = {
     none: '',
-    tee: '<path class="tzc-acc tzc-edge tzc-soft" d="M40 94Q60 102 80 94L83 108Q60 120 37 108Z"/>',
-    hoodie: '<path class="tzc-acc tzc-edge tzc-soft" d="M38 92Q60 104 82 92L85 110Q60 122 35 110Z"/><path class="tzc-stroke tzc-thin" d="M52 108H68"/>'
+    tee: '<path class="tzc-acc tzc-edge tzc-soft" d="M39 100Q60 108 81 100L83 114Q60 122 37 114Z"/>',
+    hoodie: '<path class="tzc-acc tzc-edge tzc-soft" d="M38 98Q60 108 82 98L84 116Q60 124 36 116Z"/><path class="tzc-stroke tzc-thin" d="M53 114H67"/>'
   };
   const t = head.top;
+  const hatBox = (svg: string) => svg ? `<g transform="translate(60 ${t + 10}) scale(1.24) translate(-60 ${-(t + 10)})">${svg}</g>` : '';
   const hats: Record<Look['hat'], string> = {
     none: '',
     cap: `<path class="tzc-acc tzc-edge" d="M36 ${t + 12}Q38 ${t - 8} 62 ${t - 9}Q84 ${t - 8} 85 ${t + 10}Q60 ${t + 4} 36 ${t + 12}Z"/><path class="tzc-acc tzc-edge" d="M78 ${t + 9}Q96 ${t + 8} 104 ${t + 14}Q90 ${t + 16} 80 ${t + 15}Z"/><circle class="tzc-line-fill" cx="61" cy="${t - 9}" r="2"/>`,
@@ -119,8 +128,8 @@ export function mascotSvg(l: Look, idPrefix = 'tzc'): string {
     doppi: `<path class="tzc-doppi tzc-edge" d="M38 ${t + 12}L41 ${t - 6}Q60 ${t - 11} 79 ${t - 6}L82 ${t + 12}Q60 ${t + 7} 38 ${t + 12}Z"/><path class="tzc-stroke tzc-thin tzc-white" d="M41 ${t - 6}Q60 ${t - 1} 79 ${t - 6}M60 ${t - 9}V${t + 8}"/><path class="tzc-white-fill" d="M48 ${t + 4}q3 -6 6 0q-3 3 -6 0ZM66 ${t + 4}q3 -6 6 0q-3 3 -6 0Z"/>`,
     propeller: `<path class="tzc-acc tzc-edge" d="M37 ${t + 12}Q38 ${t - 8} 60 ${t - 8}Q82 ${t - 8} 83 ${t + 12}Q60 ${t + 5} 37 ${t + 12}Z"/><path class="tzc-line-fill" d="M59 ${t - 8}H61V${t - 15}H59Z"/><g class="tzc-prop-blade" style="transform-origin:60px ${t - 15}px"><path class="tzc-gold tzc-edge" d="M60 ${t - 15}Q49 ${t - 20} 45 ${t - 15}Q49 ${t - 11} 60 ${t - 15}ZM60 ${t - 15}Q71 ${t - 20} 75 ${t - 15}Q71 ${t - 11} 60 ${t - 15}Z"/></g>`
   };
-  const headphones = l.headphones ? `<path class="tzc-stroke tzc-band-line" d="M27 62Q27 ${t - 2} 60 ${t - 2}Q93 ${t - 2} 93 62"/><rect class="tzc-acc tzc-edge" x="20" y="54" width="11" height="18" rx="5"/><rect class="tzc-acc tzc-edge" x="89" y="54" width="11" height="18" rx="5"/>` : '';
-  const glasses = l.glasses ? '<g class="tzc-glasses"><circle cx="47" cy="63" r="9.5"/><circle cx="73" cy="63" r="9.5"/><path d="M56.5 62Q60 59.5 63.5 62M37.5 61L30 58M82.5 61L90 58"/></g>' : '';
+  const headphones = l.headphones ? `<path class="tzc-stroke tzc-band-line" d="M15 66Q15 ${t - 10} 60 ${t - 10}Q105 ${t - 10} 105 66"/><rect class="tzc-acc tzc-edge" x="8" y="56" width="12" height="21" rx="6"/><rect class="tzc-acc tzc-edge" x="100" y="56" width="12" height="21" rx="6"/>` : '';
+  const glasses = l.glasses ? '<g class="tzc-glasses"><circle cx="47" cy="63" r="9.5"/><circle cx="73" cy="63" r="9.5"/><path d="M56.5 62Q60 59.5 63.5 62M37.5 61L31 58M82.5 61L89 58"/></g>' : '';
   const extra: Record<Look['extra'], string> = {
     none: '', blush: '',
     snow: '<g class="tzc-snow"><circle cx="16" cy="20" r="2.4"/><circle cx="104" cy="40" r="2"/><circle cx="24" cy="70" r="1.6"/><circle cx="100" cy="88" r="2.2"/><circle cx="10" cy="46" r="1.4"/></g>',
@@ -153,21 +162,38 @@ export function mascotSvg(l: Look, idPrefix = 'tzc'): string {
     check: '<g class="tzc-check"><circle class="tzc-ok" cx="100" cy="22" r="10"/><path class="tzc-stroke tzc-white" d="M95 22L99 26L106 18"/></g>'
   };
 
-  return `<svg class="tzc-svg" viewBox="0 0 120 132" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
-    `<ellipse class="tzc-shadow" cx="60" cy="126" rx="28" ry="4.5"/>` +
+  // Yuz qismlari eski 120×132 o'lchamda chizilgan: kattaroq boshga mos kattalashtirib pastroqqa suramiz.
+  const faceT = 'translate(60 70) scale(1.3) translate(-60 -63)';
+  const defs = `<defs><radialGradient id="${gid}-s" cx=".36" cy=".3" r=".85"><stop offset=".55" class="tzc-g1"/><stop offset="1" class="tzc-g2"/></radialGradient>` +
+    `<linearGradient id="${gid}-h" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" class="tzc-h1"/><stop offset="1" class="tzc-h2"/></linearGradient></defs>`;
+  if(img) {
+    // O'z rasmidan Tozachi: rasm butun tana sifatida harakatlanadi (nafas, sakrash, bosh egish), narsalar va hissiyot belgisi ustida.
+    const safe = img.replace(/"/g, '');
+    return `<svg class="tzc-svg tzc-has-img" viewBox="0 0 120 132" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
+      `<ellipse class="tzc-shadow" cx="60" cy="127" rx="30" ry="4.5"/>` +
+      `<g class="tzc-root"><g class="tzc-squash"><g class="tzc-head">` +
+        `<image class="tzc-img" href="${safe}" x="4" y="2" width="112" height="124" preserveAspectRatio="xMidYMax meet"/>` +
+      `</g>` +
+      `<g class="tzc-badge"><circle cx="100" cy="18" r="13"/><text x="100" y="23.5" text-anchor="middle"></text></g>` +
+      `<g class="tzc-props">${Object.entries(props).filter(([k]) => k !== 'tear').map(([k, s]) => `<g class="tzc-p" data-p="${k}">${s}</g>`).join('')}</g>` +
+      `</g></g></svg>`;
+  }
+  return `<svg class="tzc-svg" viewBox="0 0 120 132" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${defs}` +
+    `<ellipse class="tzc-shadow" cx="60" cy="127" rx="30" ry="4.5"/>` +
     `<g class="tzc-root"><g class="tzc-squash">` +
-      `<g class="tzc-feet"><ellipse class="tzc-skin tzc-edge" cx="49" cy="119" rx="9" ry="6"/><ellipse class="tzc-skin tzc-edge" cx="71" cy="119" rx="9" ry="6"/></g>` +
-      `<g class="tzc-arm tzc-arm-l"><path class="tzc-skin tzc-edge" d="M38 92Q26 98 27 108Q32 112 37 106Q40 100 43 97Z"/></g>` +
-      `<g class="tzc-torso"><path class="tzc-skin tzc-edge" d="M38 90Q36 118 60 118Q84 118 82 90Z"/>${outfit[l.outfit]}</g>` +
-      `<g class="tzc-arm tzc-arm-r"><path class="tzc-skin tzc-edge" d="M82 92Q94 98 93 108Q88 112 83 106Q80 100 77 97Z"/></g>` +
+      `<g class="tzc-feet"><ellipse class="tzc-acc tzc-edge" cx="48" cy="122" rx="10" ry="5.6"/><ellipse class="tzc-acc tzc-edge" cx="72" cy="122" rx="10" ry="5.6"/></g>` +
+      `<g class="tzc-arm tzc-arm-l"><path class="tzc-skin tzc-edge" d="M41 100Q28 102 26 111Q29 118 36 114Q41 109 44 105Z"/></g>` +
+      `<g class="tzc-torso"><path class="tzc-skin tzc-edge" d="M40 94Q34 122 50 122H70Q86 122 80 94Z"/>${outfit[l.outfit]}</g>` +
+      `<g class="tzc-arm tzc-arm-r"><path class="tzc-skin tzc-edge" d="M79 100Q92 102 94 111Q91 118 84 114Q79 109 76 105Z"/></g>` +
       `<g class="tzc-neck">${neck[l.neck]}</g>` +
       `<g class="tzc-head">` +
-        `<path class="tzc-skin tzc-edge tzc-headshape" d="${head.d}"/>` +
-        `<path class="tzc-acc" d="${head.crest}"/>` +
-        MARK[l.mark](head.mark) +
-        `<g class="tzc-face"><g class="tzc-blinker">${eyes}${lid}</g>${brows}${cheeks}<g class="tzc-mouthbox">${mouths}</g></g>` +
-        glasses + headphones + hats[l.hat] + extra[l.extra] +
+        `<path class="tzc-edge tzc-headshape" fill="url(#${gid}-s)" d="${head.d}"/>` +
+        `<path class="tzc-edge tzc-hair" fill="url(#${gid}-h)" d="${head.crest}"/>` +
+        `<path class="tzc-shine" d="${head.shine}"/>` +
+        `<g transform="translate(60 ${head.mark}) scale(.72) translate(-60 ${-head.mark})">${MARK[l.mark](head.mark)}</g>` +
+        `<g class="tzc-face"><g transform="${faceT}"><g class="tzc-blinker">${eyes}${lid}</g>${brows}${cheeks}<g class="tzc-mouthbox">${mouths}</g>${glasses}</g></g>` +
+        headphones + hatBox(hats[l.hat]) + extra[l.extra] +
       `</g>` +
       `<g class="tzc-props">${Object.entries(props).map(([k, s]) => `<g class="tzc-p" data-p="${k}">${s}</g>`).join('')}</g>` +
-    `</g></g></svg>`.replace(/\bid="/g, `id="${idPrefix}-`);
+    `</g></g></svg>`;
 }
