@@ -1,5 +1,5 @@
 // Tozachi — Toza'ning jonli hamrohi (Toza Living Mascot System), ishga tushirish va tweb bilan bog'lash.
-//  - View: bitta personaj (SVG) va uning holatlari, ko'z qisish, qarash, mikroharakatlar, holatlar orasida silliq o'tish.
+//  - View: bitta personaj (3D, `mascot-3d.ts`; WebGL bo'lmasa yoki foydalanuvchi o'z rasmini qo'ysa SVG) va uning holatlari, ko'z qisish, qarash, mikroharakatlar, holatlar orasida silliq o'tish.
 //  - Companion: ekran bo'yicha joylashuv (chatlar, chat, profil, sozlamalar), ilova hodisalari (Event Manager orqali),
 //    sherik bilan real vaqt sinxronizatsiyasi va hissiyotlar paneli.
 // Sinxronizatsiya Telegram'ning o'z real vaqt kanali orqali: `messages.setTyping` + `sendMessageEmojiInteraction` (tweb uni
@@ -10,15 +10,17 @@ import {hotReloadGuard} from '@lib/solidjs/hotReloadGuardProvider';
 import {
   ACHIEVEMENTS, EMPTY_STATS, HOLIDAY_LABEL, activeMood, achieved, applyLocks, dayKey, holidayFor, holidayLook, sanitizeStats, visitDay,
   DEFAULT_BEHAVIOR, DEFAULT_LOOK, EMOTIONS, EMOTION_ICON, EMOTION_LABEL, EVENT_STATE, EventManager, IdleDirector, Inbox, Outbox, SYNC_LABEL,
-  VISIT_LINES, decodeLook, decodePacket, encodeLook, FACE_BADGE, encodePacket, mergePrefs, motionLevel, nonce, reactTo, sanitizePrefs, stateDef, transitionFor
+  VISIT_LINES, calmAllows, showsOn, decodeLook, decodePacket, encodeLook, FACE_BADGE, encodePacket, mergePrefs, motionLevel, nonce, reactTo, sanitizePrefs, stateDef, transitionFor
 } from './mascot-core';
 import type {Emotion, Look, MascotPrefs, Micro, Packet, Screen, StateName, Stats, SyncKind} from './mascot-core';
 import {FACE_PARTS, luminance, mascotSvg} from './mascot-svg';
 import {MASCOT_CSS} from './mascot-css';
+import {Model, mount, ready3d, unmount} from './mascot-3d';
+import type {Host, Input} from './mascot-3d';
 import {getFlags} from './prefs';
 import {isStrict} from './play';
 
-const LS = 'toza_mascot';
+const LS = 'toza_mascot', LS_HELLO = 'toza_mascot_hello';
 export const PREFS_EVENT = 'tozachi-prefs';
 const SIZE_PX: Record<Look['size'], number> = {s: 52, m: 62, l: 74};
 const AMP = {low: 0.55, normal: 1, high: 1.4};
@@ -54,9 +56,11 @@ export function setMood(e: Emotion | null) { writeJson(LS_MOOD, e ? {e, day: day
 export const mascotStats = (): Stats => sanitizeStats(readJson(LS_STATS) || EMPTY_STATS);
 /** Toza Premium («To'liq tarif»): Sharpa obunasi (biz.ts keshi). */
 export const isPremium = () => { try { return localStorage.getItem('toza_biz_paid') === '1'; } catch{ return false; } };
+/** Bayram libosisiz ko'rinish: tayyor Tozachilar va stikerlar uchun (stiker bayramdan keyin ham qoladi). */
+export const everydayLook = (l: Look = mascotPrefs().look): Look => applyLocks(l, mascotStats(), isPremium());
 /** Ekranda ko'rinadigan ko'rinish: qulflangan narsalar yechiladi, bayram kunlari maxsus libos. */
 export function effectiveLook(l: Look = mascotPrefs().look, d = new Date()): Look {
-  const base = applyLocks(l, mascotStats(), isPremium());
+  const base = everydayLook(l);
   return mascotPrefs().behavior.holidays ? holidayLook(base, holidayFor(d)) : base;
 }
 export const todayHoliday = () => { const h = holidayFor(new Date()); return h ? HOLIDAY_LABEL[h] : ''; };
@@ -77,6 +81,10 @@ export class View {
   state: StateName | '' = '';
   mood: Emotion | null = null;
   img: string;
+  /** 3D model (null — SVG chizilgan). */
+  model: Model | null = null;
+  private host: Host | null = null;
+  private tempo = {speed: 1, amp: 1};
   private microT = 0;
   private lookBusy = 0;
   constructor(look: Look, img = '') {
@@ -85,10 +93,24 @@ export class View {
     this.look = look;
     this.img = img;
     this.render();
+    window.addEventListener('tozachi-3d-off', () => this.render(), {once: true});
   }
   render() {
     const l = this.look;
-    this.el.innerHTML = mascotSvg(l, 'tzc', this.img);
+    if(!this.img && ready3d()) {
+      if(!this.model) {
+        this.model = new Model(this.input('idle'));
+        this.host = {el: this.el, model: this.model, width: () => parseFloat(this.el.style.getPropertyValue('--tzc-w')) || this.el.clientWidth || 64};
+        this.el.replaceChildren(this.model.cv);
+        this.setTempo(this.tempo.speed, this.tempo.amp);
+      }
+      mount(this.host!);
+    } else {
+      if(this.host) unmount(this.host);
+      this.model = this.host = null;
+      this.el.innerHTML = mascotSvg(l, 'tzc', this.img);
+    }
+    this.el.classList.toggle('tzc-3d', !!this.model);
     this.el.classList.toggle('tzc-photo', !!this.img);
     const s = this.el.style;
     s.setProperty('--tzc-body', l.body);
@@ -103,13 +125,22 @@ export class View {
   setLook(l: Look, img = this.img) { if(encodeLook(l) === encodeLook(this.look) && img === this.img) return; this.look = l; this.img = img; this.render(); }
   /** Holatga o'tish. Oldingi pozadan yangisiga silliq o'tadi (animatsiyalarni aralashtirish). */
   setMood(e: Emotion | null) { if(this.mood === e) return; this.mood = e; if(this.state === 'idle') this.set('idle', true); }
+  /** Holat ta'rifi. Bo'sh turganda tanlangan kunlik kayfiyat yuzda ko'rinadi (harakatsiz, faqat ifoda). */
+  private def(name: StateName) {
+    return name === 'idle' && this.mood ? {...stateDef('emo_' + this.mood), prop: 'none' as const, motion: 'idle' as const, ms: 0} : stateDef(name);
+  }
+  private input(name: StateName): Input {
+    const d = this.def(name), f = FACE_PARTS[d.face];
+    return {look: this.look, motion: d.motion, prop: d.prop, eyes: f.eyes, mouth: f.mouth === 'base' ? this.look.mouth : f.mouth, brows: f.brows, cheeks: !!f.cheeks, lid: !!f.lid,
+      micro: (this.el.dataset.micro as Micro) || '', sleep: name === 'sleep'};
+  }
   set(name: StateName, force = false) {
     if(this.state === name && !force) return;
-    // bo'sh turganda tanlangan kunlik kayfiyat yuzda ko'rinadi (harakatsiz, faqat ifoda)
-    const d = name === 'idle' && this.mood ? {...stateDef('emo_' + this.mood), prop: 'none' as const, motion: 'idle' as const, ms: 0} : stateDef(name), parts = FACE_PARTS[d.face];
+    const d = this.def(name), parts = FACE_PARTS[d.face];
     const ds = this.el.dataset;
     const motionChanged = ds.motion !== d.motion;
-    if(motionChanged && !force && !this.el.classList.contains('tzc-static')) this.blend();
+    if(this.model) this.model.set(this.input(name), !!d.ms && !force);
+    else if(motionChanged && !force && !this.el.classList.contains('tzc-static')) this.blend();
     else if(!motionChanged && !force && d.ms) { ds.motion = 'idle'; void this.el.getBoundingClientRect(); }  // bir xil harakat qayta boshlanadi
     this.state = name;
     ds.state = name;
@@ -140,10 +171,12 @@ export class View {
     const c = (v: number) => Math.max(-1, Math.min(1, v));
     this.el.style.setProperty('--tzc-lx', c(x).toFixed(2));
     this.el.style.setProperty('--tzc-ly', c(y).toFixed(2));
+    if(this.model) { this.model.gx = c(x); this.model.gy = c(y); }
     if(hold) this.lookBusy = Date.now() + hold;
   }
   blink(double = false) {
     if(this.el.dataset.eyes !== 'open' && this.el.dataset.eyes !== 'big') return;
+    if(this.model) { this.model.blink(double); return; }
     const once = (delay: number) => setTimeout(() => { this.el.classList.add('tzc-blink'); setTimeout(() => this.el.classList.remove('tzc-blink'), 120); }, delay);
     once(0);
     if(double) once(260);
@@ -153,10 +186,19 @@ export class View {
     if(m === 'blink' || m === 'double_blink') { this.blink(m === 'double_blink'); return; }
     const looks: Partial<Record<Micro, [number, number]>> = {look_left: [-1, 0.1], look_right: [1, 0.1], look_up: [0.2, -1], look_down: [0, 0.9], glance: [Math.random() > 0.5 ? 0.8 : -0.8, -0.4]};
     if(looks[m]) { const [x, y] = looks[m]!; this.lookAt(x, y, 1400); this.microT = window.setTimeout(() => this.lookAt(0, 0, 1), 1500); return; }
+    const apply = () => this.model?.set(this.input(this.state as StateName));
     this.el.dataset.micro = m;
-    this.microT = window.setTimeout(() => { delete this.el.dataset.micro; }, m === 'stretch' || m === 'yawn' ? 1300 : 900);
+    apply();
+    this.microT = window.setTimeout(() => { delete this.el.dataset.micro; apply(); }, m === 'stretch' || m === 'yawn' ? 1300 : 900);
+  }
+  /** Ovozli xabar yozilayotganda og'iz ochilishi (0..1). */
+  setVol(v: number) {
+    if(v > 0) this.el.style.setProperty('--tzc-vol', v.toFixed(2)); else this.el.style.removeProperty('--tzc-vol');
+    if(this.model) this.model.vol = v;
   }
   setTempo(speed: number, amp: number) {
+    this.tempo = {speed, amp};
+    if(this.model) { this.model.speed = speed; this.model.amp = amp; }
     this.el.style.setProperty('--tzc-k', String(speed));
     this.el.style.setProperty('--tzc-amp', String(amp));
   }
@@ -209,23 +251,33 @@ class Companion {
     this.mine = new View(effectiveLook(), mascotPrefs().img);
     this.mine.setMood(myMood());
     this.mineActor = this.actor(this.mine, `${mascotPrefs().behavior.name}: hissiyot va harakatlar`);
+    this.mineActor.classList.add('tzc-gone');
     this.stage.append(this.link, this.mineActor);
     document.body.append(this.stage);
     this.applyPrefs();
     window.addEventListener(PREFS_EVENT, () => this.applyPrefs());
     this.bindActor();
     this.bindApp();
-    this.em.play('wake', now());
-    setTimeout(() => this.em.play('greet', now()), 1300);
     this.reward(bumpStats((st) => visitDay(st, new Date())));
-    const hol = todayHoliday();
-    if(hol && mascotPrefs().behavior.holidays) setTimeout(() => this.say(`${hol} muborak! 🎉`, 4500), 2600);
+    this.dailyHello();
     setInterval(() => { this.mine.setLook(effectiveLook(), mascotPrefs().img); this.mine.setMood(myMood()); this.paintMood(); }, 10 * 60_000);   // kun almashsa
     this.loop();
     this.scheduleIdle();
     this.scheduleBlink();
     this.scheduleRoam();
     this.place();
+  }
+
+  /** Salomlashish va bayram tabrigi: har ochilishda emas, kuniga bir marta (faqat ekranda ko'rinib turganda). */
+  private greeted = '';
+  private dailyHello() {
+    const day = dayKey(new Date());
+    if(this.greeted === day || this.screen === 'hidden' || !this.shown) return;
+    this.greeted = day;
+    try { if(localStorage.getItem(LS_HELLO) === day) return; localStorage.setItem(LS_HELLO, day); } catch{ /* yopiq */ }
+    setTimeout(() => this.em.play('greet', now()), 500);
+    const hol = todayHoliday();
+    if(hol && mascotPrefs().behavior.holidays) setTimeout(() => { if(!this.sayEl?.classList.contains('on')) this.say(`${hol} muborak! 🎉`, 4500); }, 2600);   // muhimroq gapni bosib ketmaydi
   }
 
   private actor(v: View, label: string) {
@@ -263,8 +315,10 @@ class Companion {
   }
   private sayEl: HTMLElement | null = null;
   private sayT = 0;
+  private later: {text: string; ms: number; at: number} | null = null;
   /** Tozachi gapiradi: kichik pufakcha (masalan, «12 ta kontakt tozalandi»). */
   say(text: string, ms = 3800, actor = this.mineActor) {
+    if(actor === this.mineActor && !this.shown) { this.later = {text, ms, at: now()}; return; }   // hozir ko'rinmayapti: chiqqanida aytadi
     if(!this.sayEl) this.sayEl = h('div', 'tzc-say');
     this.sayEl.textContent = text;
     this.sayEl.setAttribute('role', 'status');
@@ -309,7 +363,7 @@ class Companion {
     if(!document.hidden) {
       const t = now();
       const s = this.em.tick(t);
-      this.mine.set(s);
+      if(this.shown) this.mine.set(s);
       if(this.peer && this.peerQueue.length && this.peerQueue[0].until <= t) this.peerQueue.shift();
       if(this.peer) this.peer.set(this.peerQueue[0]?.state || 'idle');
     }
@@ -321,6 +375,8 @@ class Companion {
     this.peerQueue = [{state, until: now() + (d.ms || 4000) / this.em.speed}];
   }
   emit(type: string, key = '') {
+    // ko'rinmay turganda hodisalar yig'ilib qolmaydi; tinch rejimda faqat muhimlariga javob beradi
+    if(!this.shown || (mascotPrefs().behavior.where === 'calm' && !calmAllows(type) && !this.front)) return false;
     const s = EVENT_STATE[type] || (type as StateName);
     return this.em.play(s, now(), key);
   }
@@ -373,7 +429,7 @@ class Companion {
       this.walking = false;
       this.em.off('walk');
       this.mineActor.style.transition = '';
-      this.mineActor.classList.remove('tzc-flip');
+      this.place(true);
       done?.();
     }, ms);
   }
@@ -382,7 +438,9 @@ class Companion {
   detectScreen(): Screen {
     if(!this.visible()) return 'hidden';
     const q = (s: string) => document.querySelector(s);
-    if(q('.media-viewer-whole, .popup-call')) return 'hidden';
+    if(q('.media-viewer-whole, .popup-call, .popup.active')) return 'hidden';
+    // «Yangiliklar» va «Profil» sahifalari chatlar ro'yxati ustida ochiladi: ilgari Tozachi ularning ustida ham turardi
+    if(q('.tz-fd, .tz-mp')) return this.front ? 'overlay' : 'hidden';
     if(q('.tz-back')) return this.front ? 'overlay' : 'hidden';           // Toza oynalari: faqat tozalash yordamchisi paytida
     const chats = q('#page-chats') as HTMLElement | null;           // kirish sahifalarida (login) ko'rinmaydi
     if(!chats || chats.style.display === 'none' || !q('#column-left')) return 'hidden';
@@ -393,9 +451,21 @@ class Companion {
     if(chatOpen && narrow) return 'chat';
     if(q('#column-left .settings-container.active')) return 'settings';
     if(q('#column-left .is-search-active')) return 'search';
-    if(chatOpen) return 'chat';
+    if(chatOpen && !narrow && mascotPrefs().behavior.where === 'always') return 'chat';
+    if(q('#column-left .sidebar-slider-item.active:not(.item-main):not(.settings-container)')) return 'settings';   // arxiv, kontaktlar, yangi guruh…
+    if(chatOpen && !narrow && this.withPeer()) return 'chat';
     return 'chatlist';
   }
+  /** Ochiq chatda sherikning Tozachisi ham bor yoki mehmon kelgan/ketgan. */
+  private withPeer() { return !!(this.peerActor || this.guest || this.away || this.em.has('visit', now())); }
+  /** Klaviatura ochiq: joy tor, Tozachi yozishga xalaqit bermaydi. */
+  private keyboard() {
+    const vv = (window as any).visualViewport;
+    return !!vv?.height && innerWidth <= 600 && innerHeight - vv.height > 140;
+  }
+  /** Ekranda ko'rinib turibdimi. */
+  shown = false;
+  private wantAt = 0;
   place(force = false) {
     clearTimeout(this.placeT);
     this.placeT = window.setTimeout(() => this.place(), document.hidden ? 2000 : 450);
@@ -405,15 +475,24 @@ class Companion {
       this.screen = next;
       this.roamX = null;
       const tr = transitionFor(prev, next);
-      if(tr) this.em.play(tr.state, now());
-      if(tr && tr.dir) { this.mineActor.classList.toggle('tzc-flip', tr.dir < 0); setTimeout(() => this.mineActor.classList.remove('tzc-flip'), 520); }
-      document.documentElement.classList.toggle('tzc-chat', next === 'chat');
-      document.documentElement.classList.toggle('tzc-list', next === 'chatlist' || next === 'search');
-      if(next !== 'chat' && !(next === 'profile' && prev === 'chat')) this.showPeer(false);
+      if(tr && this.shown && mascotPrefs().behavior.where === 'always') this.em.play(tr.state, now());
+      if(next !== 'chat' && next !== 'hidden' && !(next === 'profile' && prev === 'chat')) this.showPeer(false);
     }
-    const hidden = next === 'hidden';
-    this.mineActor.classList.toggle('tzc-gone', hidden);
-    if(hidden) { this.link.classList.remove('on'); return; }
+    const calm = mascotPrefs().behavior.where === 'calm';
+    const want = showsOn(mascotPrefs().behavior.where, next, this.withPeer()) && !(calm && this.keyboard());
+    if(!want) {
+      this.wantAt = 0;
+      this.setShown(false);
+      this.peerActor?.classList.add('tzc-gone');
+      this.link.classList.remove('on');
+      return;
+    }
+    // ekran almashayotganda bir zum chiqib yo'qolmasin: joyi 0,35 s o'zgarmay tursagina chiqadi
+    if(!this.shown) {
+      if(!this.wantAt) this.wantAt = now();
+      if(!this.front && !this.withPeer() && now() - this.wantAt < 350) { clearTimeout(this.placeT); this.placeT = window.setTimeout(() => this.place(), 380); return; }
+    }
+    const fresh = !this.shown;
     const w = SIZE_PX[mascotPrefs().look.size] * (next === 'chat' ? 0.82 : 1);
     this.mine.el.style.setProperty('--tzc-w', w + 'px');
     const hgt = w * 1.1;
@@ -450,20 +529,49 @@ class Companion {
     y = Math.round(Math.max(56, Math.min(vh - hgt - 2, y)));
     this.band = {y, w, hgt};
     if(this.away) return;   // mehmonga ketgan: ekrandan tashqarida
+    if(fresh) {             // yashirin turganda darrov yangi joyiga qo'yiladi: ekran bo'ylab uchib kelmaydi
+      this.mineActor.style.transition = 'none';
+      force = true;
+    }
+    if(!this.walking) this.mineActor.classList.toggle('tzc-flip', x + w / 2 > innerWidth / 2);
     if(force || Math.abs(x - this.pos.x) > 1 || Math.abs(y - this.pos.y) > 1) {
       this.pos = {x, y};
       this.mineActor.style.transform = `translate(${x}px,${y}px)`;
       this.fitSay();
     }
+    if(fresh) { void this.mineActor.getBoundingClientRect(); this.mineActor.style.transition = ''; this.setShown(true); }
+    const root = document.documentElement.classList;
+    root.toggle('tzc-chat', next === 'chat');
+    root.toggle('tzc-list', next === 'chatlist' || next === 'search');
     if(this.peerActor && (next === 'chat' || next === 'profile')) {
+      this.peerActor.classList.remove('tzc-gone');
       const pw = w * 0.92;
       this.peer!.el.style.setProperty('--tzc-w', pw + 'px');
       const px = side === 'left' ? x + w + 10 : x - pw - 10;
       this.peerActor.style.transform = `translate(${Math.round(px)}px,${Math.round(y + (hgt - pw * 1.1))}px)`;
+      this.peerActor.classList.toggle('tzc-flip', px > x);
       this.link.style.transform = `translate(${Math.min(x, px) + w * 0.5}px,${y + hgt * 0.55}px)`;
       this.link.style.width = Math.abs(px - x) + 'px';
       this.link.classList.toggle('on', now() - this.peerShownAt < 6000);
     }
+  }
+
+  private setShown(on: boolean) {
+    if(this.shown === on) return;
+    this.shown = on;
+    this.mineActor.classList.toggle('tzc-gone', !on);
+    if(!on) {
+      document.documentElement.classList.remove('tzc-chat', 'tzc-list');
+      this.em.clear();                                                          // yashiringan paytdagi harakat keyin o'ynab yubormaydi
+      this.sayEl?.classList.remove('on');
+      this.roamX = null;
+      return;
+    }
+    this.mine.set('idle', true);
+    this.dailyHello();
+    const l = this.later;
+    this.later = null;
+    if(l && now() - l.at < 60 * 60_000) setTimeout(() => this.say(l.text, l.ms), 900);
   }
 
   band = {y: 0, w: 0, hgt: 0};
@@ -498,7 +606,7 @@ class Companion {
   }
   /** Suhbatdoshning Tozachisi mehmonga keldi: chetdan kirib, gapni aytadi va qaytib ketadi. */
   receiveVisit(peerId: string, p: Packet, look: Look | null) {
-    if(this.screen === 'hidden' || this.guest) return;
+    if(!this.visible() || ['hidden', 'settings', 'profile'].includes(this.detectScreen()) || this.guest) return;
     const view = new View(look || DEFAULT_LOOK);
     const actor = this.actor(view, 'Mehmon Tozachi');
     actor.classList.add('tzc-peer', 'tzc-guest');
@@ -510,12 +618,13 @@ class Companion {
     view.setTempo(b.speed, AMP[b.intensity]);
     const lvl = this.level();
     view.el.classList.toggle('tzc-static', lvl === 'static');
+    this.guest = {view, actor};
+    this.place(true);                                                          // tinch rejimda chatda yashirin edi: mehmonni kutib olishga chiqadi
     const w = this.band.w || 64, y = this.band.y || innerHeight - 140;
     view.el.style.setProperty('--tzc-w', w * 0.92 + 'px');
     actor.style.transition = 'none';
     actor.style.transform = `translate(${innerWidth + 20}px,${y}px)`;
     this.stage.append(actor);
-    this.guest = {view, actor};
     view.set('walk', true);
     actor.classList.add('tzc-flip');
     const stop = this.pos.x > innerWidth / 2 ? Math.max(8, this.pos.x - w - 18) : Math.min(innerWidth - w - 8, this.pos.x + w + 18);
@@ -620,7 +729,7 @@ class Companion {
         this.em.off('typing'); this.em.off('long_typing');
         this.emit('message_sent');
         this.reward(bumpStats((st) => ({...st, sent: st.sent + 1})));
-        if(Number(pid) > 0) { this.waitingPeer = pid; this.em.on('waiting_reply', now(), 90_000); }
+        if(Number(pid) > 0 && mascotPrefs().behavior.where === 'always') { this.waitingPeer = pid; this.em.on('waiting_reply', now(), 90_000); }
         return;
       }
       if(pid && pid === this.chatPeer) {
@@ -637,11 +746,14 @@ class Companion {
     rootScope.addEventListener('message_error' as any, () => this.emit('error'));
 
     // internet
+    // qisqa uzilishlar (tunnel, Wi-Fi almashishi) uchun vahima qilmaydi: 4 s dan uzoq davom etsagina ko'rsatadi
+    let netT = 0;
     const net = (down: boolean) => {
       if(down === this.offline) return;
       this.offline = down;
-      if(down) this.em.on('offline', now());
-      else { this.em.off('offline'); this.emit('success'); if(this.chatPeer) this.sayHello(this.chatPeer, true); this.pump(); }
+      clearTimeout(netT);
+      if(down) netT = window.setTimeout(() => this.em.on('offline', now()), 4000);
+      else { if(this.em.has('offline', now())) { this.em.off('offline'); this.emit('success'); } if(this.chatPeer) this.sayHello(this.chatPeer, true); this.pump(); }
     };
     window.addEventListener('offline', () => net(true));
     window.addEventListener('online', () => net(false));
@@ -656,11 +768,11 @@ class Companion {
     let bkT = 0, bkShown = false, bkErrAt = 0;
     window.addEventListener('toza-backup', (e: any) => {
       const ph = e?.detail?.phase;
-      if(ph === 'start') { clearTimeout(bkT); bkT = window.setTimeout(() => { bkShown = true; this.em.on('backup_started', now(), 60_000); }, 700); return; }
+      if(ph === 'start') { if(mascotPrefs().behavior.where === 'calm') return; clearTimeout(bkT); bkT = window.setTimeout(() => { bkShown = true; this.em.on('backup_started', now(), 60_000); }, 700); return; }
       clearTimeout(bkT);
       this.em.off('backup_started');
       if(ph === 'done' && bkShown) this.emit('success');
-      if(ph === 'error' && now() - bkErrAt > 10 * 60_000) { bkErrAt = now(); this.emit('error'); }
+      if(ph === 'error' && mascotPrefs().behavior.where === 'always' && now() - bkErrAt > 10 * 60_000) { bkErrAt = now(); this.emit('error'); }
       bkShown = false;
     });
     window.addEventListener('tozachi', (e: any) => {
@@ -684,7 +796,7 @@ class Companion {
     window.addEventListener('toza-rec', (e: any) => {
       cancelAnimationFrame(recRaf);
       const src = e?.detail?.source as MediaStreamAudioSourceNode | undefined;
-      if(e?.detail?.phase !== 'start') { this.em.off('recording'); this.mine.el.style.removeProperty('--tzc-vol'); return; }
+      if(e?.detail?.phase !== 'start') { this.em.off('recording'); this.mine.setVol(0); return; }
       this.em.on('recording', now(), 10 * 60_000);
       if(!src?.context || this.level() === 'static') return;
       let an: AnalyserNode;
@@ -698,7 +810,7 @@ class Companion {
           an.getByteTimeDomainData(buf);
           let sum = 0;
           for(let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-          this.mine.el.style.setProperty('--tzc-vol', Math.min(1, Math.sqrt(sum / buf.length) * 4).toFixed(2));
+          this.mine.setVol(Math.min(1, Math.sqrt(sum / buf.length) * 4));
         }
         recRaf = requestAnimationFrame(tick);
       };
@@ -768,7 +880,7 @@ class Companion {
   // ------------------------------------------------ real vaqt sinxronizatsiyasi
   canSend(peerId: string): boolean {
     const b = mascotPrefs().behavior;
-    if(!b.sync || !(Number(peerId) > 0) || String(peerId) === String((rootScope as any).myId)) return false;
+    if(!b.sync || !this.visible() || !(Number(peerId) > 0) || String(peerId) === String((rootScope as any).myId)) return false;
     return !syncBlocked();
   }
   private sayHello(peerId: string, again = false) {
@@ -795,6 +907,7 @@ class Companion {
     if(this.outbox.size) this.pumpT = window.setTimeout(() => this.pump(), 350);
   }
   onPacket(peerId: string, p: Packet) {
+    if(!this.visible()) return;                                                 // Tozachi o'chirilgan: sherikniki ham chiqmaydi
     const info = this.peers.get(peerId) || {look: null, seen: 0, helloAt: 0, answeredAt: 0};
     info.seen = now();
     if(p.l) info.look = decodeLook(p.l);
@@ -808,7 +921,7 @@ class Companion {
     if(p.k === 'hello' && r.reply) info.answeredAt = now();
     if(p.k === 'hello' && !info.counted) { info.counted = true; this.reward(bumpStats((st) => ({...st, synced: st.synced + 1}))); }
     if(r.myState === 'together') this.reward(bumpStats((st) => ({...st, together: st.together + 1})));
-    const here = peerId === this.chatPeer && this.screen === 'chat';
+    const here = peerId === this.chatPeer && (this.screen === 'chat' || (innerWidth > 600 && this.screen === 'chatlist'));
     if(p.k === 'visit') {
       this.receiveVisit(peerId, p, info.look);
       if(r.reply) setTimeout(() => this.send(peerId, r.reply!), 1800);

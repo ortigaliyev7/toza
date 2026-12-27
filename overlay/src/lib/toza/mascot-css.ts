@@ -10,6 +10,8 @@ export const MASCOT_CSS = `
   position:relative;width:var(--tzc-w,64px);height:calc(var(--tzc-w,64px)*1.1);pointer-events:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .tzc-svg{width:100%;height:100%;overflow:visible;display:block}
 .tzc-svg *{transform-box:view-box}
+/* 3D personaj: rasm maydoni Tozachidan kattaroq (sakrash, qo'ldagi narsalar), bosishga xalaqit bermaydi */
+.tzc-gl{position:absolute;left:50%;bottom:calc(var(--tzc-w,64px)*-.2);width:calc(var(--tzc-w,64px)*1.9);height:calc(var(--tzc-w,64px)*1.95);margin-left:calc(var(--tzc-w,64px)*-.95);max-width:none;pointer-events:none;display:block}
 .tzc-skin{fill:var(--tzc-body)}
 .tzc-edge{stroke:var(--tzc-line);stroke-width:1.8;stroke-linejoin:round}
 .tzc-g1{stop-color:var(--tzc-body)}.tzc-g2{stop-color:var(--tzc-body)}
@@ -211,8 +213,8 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc-actor{position:fixed;left:0;top:0;pointer-events:auto;cursor:pointer;touch-action:manipulation;will-change:transform;
   transition:transform calc(460ms/var(--tzc-k,1)) cubic-bezier(.34,1.15,.64,1),opacity .25s cubic-bezier(.23,1,.32,1);outline:none}
 .tzc-actor .tzc{pointer-events:none}
-.tzc-actor.tzc-gone{opacity:0;pointer-events:none}
-.tzc-actor.tzc-peek{opacity:.55}
+.tzc-actor.tzc-gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .18s,visibility 0s .18s}
+.tzc-actor.tzc-peek{opacity:0;pointer-events:none}
 .tzc-actor.tzc-flip .tzc-svg{transform:scaleX(-1)}
 .tzc-actor:focus-visible{outline:2px solid var(--primary-color,#0A84FF);outline-offset:2px;border-radius:16px}
 .tzc-peer .tzc-tag{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);font:600 9px/1.2 var(--font-regular,system-ui);white-space:nowrap;
@@ -231,7 +233,7 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc-sheet .tzc-title{margin:0 4px 6px;font:700 17px var(--font-regular,system-ui)}
 .tzc-guest{z-index:2}
 .tzc-sheet h4{margin:2px 4px 8px;font-size:13px;font-weight:600;color:var(--secondary-text-color,#707579);text-transform:none}
-.tzc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;margin-bottom:8px}
+.tzc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;margin-bottom:8px}
 .tzc-chip{display:flex;flex-direction:column;align-items:center;gap:1px;border:0;border-radius:14px;padding:6px 2px;background:var(--background-color,#f4f4f5);
   color:inherit;font:500 11px/1.2 var(--font-regular,system-ui);cursor:pointer;transition:transform .12s cubic-bezier(.23,1,.32,1)}
 .tzc-chip:active{transform:scale(.97)}
@@ -283,9 +285,9 @@ ${PROPS.map((p) => `.tzc[data-prop="${p}"] .tzc-p[data-p="${p}"]`).join(',')}{op
 .tzc-more>summary::after{content:" ›";display:inline-block;transition:transform .2s}
 .tzc-more[open]>summary::after{transform:rotate(90deg)}
 /* sozlamalardagi namuna */
-.tzc-preview{display:flex;justify-content:center;align-items:flex-end;height:150px;border-radius:18px;margin:6px 0 10px;
+.tzc-preview{display:flex;justify-content:center;align-items:flex-end;height:196px;padding-bottom:22px;box-sizing:border-box;overflow:hidden;border-radius:18px;margin:6px 0 10px;
   background:radial-gradient(120% 90% at 50% 100%,color-mix(in srgb,var(--tzc-accent,#2DD4BF) 22%,transparent),transparent 70%),var(--background-color,#f4f4f5)}
-.tzc-preview .tzc{--tzc-w:104px;pointer-events:auto;cursor:pointer}
+.tzc-preview .tzc{--tzc-w:122px;pointer-events:auto;cursor:pointer}
 .tzc-swatches{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 .tzc-sw{width:30px;height:30px;border-radius:50%;border:2px solid var(--border-color,#dfe1e5);cursor:pointer;padding:0;position:relative}
 .tzc-sw.on{outline:2px solid var(--primary-color,#0A84FF);outline-offset:2px}
