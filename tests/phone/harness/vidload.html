@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toza — video yuklanish sinovi</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#000;color:#fff;font-family:Roboto,system-ui,sans-serif}
+  /* tweb ko'rish oynasi (media viewer) va pleyeri, soddalashtirilgan */
+  .media-viewer-whole{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  .ckin__player{position:relative;width:100%;max-width:640px}
+  .ckin__player video{width:100%;display:block;background:#111}
+  /* chatdagi video pufakchasi va tweb yuklash halqasi */
+  .bubble{position:fixed;left:12px;bottom:24px;width:240px;height:160px;border-radius:12px;background:#334;overflow:visible}
+  .media-container{position:relative;width:100%;height:100%}
+  .preloader-container{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(0,0,0,.45)}
+</style>
+</head>
+<body>
+<div class="media-viewer-whole"><div class="ckin__player"><video playsinline muted></video></div></div>
+<div class="bubble"><div class="media-container"><div class="preloader-container"></div></div></div>
+<script type="module" src="out/vidload-entry.js"></script>
+</body>
+</html>

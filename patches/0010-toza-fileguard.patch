@@ -1,0 +1,26 @@
+diff --git a/src/components/chat/contextMenu.ts b/src/components/chat/contextMenu.ts
+index 24ec3c96..0c6729bf 100644
+--- a/src/components/chat/contextMenu.ts
++++ b/src/components/chat/contextMenu.ts
+@@ -2927,6 +2927,8 @@ export default class ChatContextMenu {
+       return;
+     }
+ 
++    // Toza: xavfli fayl (APK/EXE) — avval ogohlantirish
++    if((window as any).tozaFileGuard?.(media, undefined, undefined, () => appDownloadManager.downloadToDisc({media}))) return;
+     return appDownloadManager.downloadToDisc({media});
+   };
+ 
+diff --git a/src/components/wrappers/document.ts b/src/components/wrappers/document.ts
+index cf75b0b0..6fcab7b5 100644
+--- a/src/components/wrappers/document.ts
++++ b/src/components/wrappers/document.ts
+@@ -399,6 +399,8 @@ export default async function wrapDocument({
+   const load = (e?: Event, onlyAttach?: boolean, newTab = opensNewTab(e)) => {
+     const save = !e || e.isTrusted;
+     const doc = (docDiv as any).doc;
++    // Toza: APK/EXE kabi xavfli fayl o'zi yuklanmaydi, bosilganda ogohlantirish (overlay/src/lib/toza/guard.ts)
++    if(!onlyAttach && (window as any).tozaFileGuard?.(doc, ext, e, (ev: Event) => load(ev, false, newTab))) return;
+     const rowMessage: Message.message = (docDiv as any).message;
+     // A file the media viewer shows is told of by the viewer.
+     const viewed = isViewable(doc) && !isMarkdown(doc) && !isReadable(doc);

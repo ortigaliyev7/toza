@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Toza — tezlik va qulaylik sinovi</title>
+<script>if(/[?&]night=1/.test(location.search)) document.documentElement.classList.add('night');</script>
+<style>
+  :root{--primary-color:#3390ec;--surface-color:#fff;--background-color:#f4f4f5;--primary-text-color:#000;--secondary-text-color:#707579;--secondary-color:#c4c9cc;--border-color:#dfe1e5;--message-background-color:#fff;--font-regular:"Roboto",-apple-system,sans-serif}
+  html.night{--primary-color:#8774e1;--surface-color:#212121;--background-color:#181818;--primary-text-color:#fff;--secondary-text-color:#aaa;--secondary-color:#707579;--border-color:#0f0f0f;--message-background-color:#212121}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--background-color);color:var(--primary-text-color);font-family:var(--font-regular)}
+  #page-chats{position:fixed;inset:0;display:flex}
+  #column-left{height:100%;width:100%;max-width:420px;background:var(--surface-color);position:relative;overflow:hidden;flex:none}
+  #column-center{flex:1;position:relative;min-width:0}
+  @media (max-width:600px){#column-center{display:none} body.chat-open #column-center{display:block;position:fixed;inset:0;z-index:3}}
+  .item-main{position:relative;height:100%;display:flex;flex-direction:column}
+  .sidebar-header{display:flex;align-items:center;gap:8px;padding:10px 14px 8px}
+  .input-search{flex:1}
+  .input-search-input{width:100%;height:40px;border-radius:20px;border:1px solid var(--border-color);background:var(--background-color);color:inherit;padding:0 14px;font:inherit;outline:0}
+  #folders-container{flex:1;min-height:0;position:relative}
+  #folders-container .scrollable{height:100%;overflow-y:auto}
+  .chatlist{list-style:none;margin:0;padding:0 0 90px}
+  .chatlist-chat{display:flex;align-items:center;gap:12px;height:72px;padding:0 14px;color:inherit;text-decoration:none}
+  .chatlist-chat.hidden-chat{display:none}
+  .avatar{width:54px;height:54px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:600;font-size:20px}
+  .dialog-tx{flex:1;min-width:0}
+  .dialog-title{display:flex;gap:8px}.dialog-title .peer-title{flex:1;font-weight:600}.message-time{color:var(--secondary-text-color);font-size:13px}
+  .dialog-subtitle{display:flex;gap:8px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden}
+  .dialog-subtitle-badge{min-width:22px;height:22px;border-radius:11px;padding:0 7px;background:var(--primary-color);color:#fff;font-size:13px;display:none;place-items:center}
+  .dialog-subtitle-badge.unread{display:grid}
+  #new-menu{position:absolute;right:20px;bottom:88px;width:56px;height:56px;border-radius:50%;border:0;background:var(--primary-color);color:#fff;font-size:26px;z-index:2}
+  .chats-container{position:absolute;inset:0}
+  .chat{position:absolute;inset:0;display:none;flex-direction:column}
+  .chat.active{display:flex}
+  .chat .topbar{height:56px;display:flex;align-items:center;padding:0 14px;background:var(--surface-color);font-weight:600;position:relative}
+  .chat .bubbles{flex:1;padding:14px;display:flex;flex-direction:column;gap:8px;justify-content:flex-end}
+  .bubble{max-width:70%;padding:8px 12px;border-radius:16px;background:var(--message-background-color);align-self:flex-start}
+  .bubble.is-out{align-self:flex-end;background:#e3fecb}
+  .chat-input{height:64px;padding:10px 14px;background:var(--surface-color);display:flex;gap:8px;align-items:center}
+  .input-message-input{flex:1;height:44px;border-radius:22px;border:1px solid var(--border-color);padding:0 14px;display:flex;align-items:center;color:var(--secondary-text-color)}
+  .attach-file{display:none}
+</style>
+</head>
+<body class="animation-level-2">
+<div class="whole page-chats" id="page-chats">
+  <div id="column-left"><div class="item-main">
+    <div class="sidebar-header"><div class="input-search"><input class="input-search-input" placeholder="Qidiruv"></div></div>
+    <div id="folders-container"><div class="scrollable"><ul class="chatlist"></ul></div></div>
+    <button id="new-menu" type="button">✎</button>
+  </div></div>
+  <div id="column-center"><div class="chats-container">
+    <div class="chat active"><div class="topbar">Aziza</div>
+      <div class="bubbles"><div class="bubble">Salom! Fon qanday?</div><div class="bubble is-out">Juda chiroyli 😊</div></div>
+      <div class="chat-input"><div class="input-message-input">Xabar</div><input class="attach-file" type="file" multiple accept="image/jpeg, image/png, video/mp4"></div>
+    </div>
+  </div></div>
+</div>
+<script src="out/snap.js"></script>
+<script type="module" src="out/qulay-entry.js"></script>
+</body>
+</html>

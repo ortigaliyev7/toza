@@ -45,12 +45,25 @@ function toast(text: string) {
   requestAnimationFrame(() => requestAnimationFrame(() => t.classList.add('is-visible')));
 }
 
+// tweb'ning xabar o'chirishi (bubbles.ts destroyBubble) qiladigan ishi: xabarni `.bubbles-remover` ga ko'chirib so'ndiradi
+function deleteBubble(mid: number) {
+  const b = document.querySelector<HTMLElement>(`.bubbles-inner .bubble[data-mid="${mid}"]`)!;
+  const r = b.getBoundingClientRect(), rm = document.querySelector<HTMLElement>('.bubbles-remover')!, rr = rm.getBoundingClientRect();
+  b.style.cssText = `position: absolute; z-index: 0; left: 0; right: 0; top: ${r.top - rr.top}px; height: ${r.height}px; padding: 0 12px`;
+  rm.append(b);
+  b.animate([{opacity: 0}], {duration: 300, fill: 'forwards'}).finished.then(() => b.remove());
+}
+// tweb'ning ChatRecording o'rnida (fx.ts handleSendButtonClick / onCancelRecordClick ni o'raydi)
+const rc: any = {active: true, handleSendButtonClick() { this.active = false; ((window as any).__tzCalls ||= []).push(['voice-send']); }, onCancelRecordClick() { this.active = false; ((window as any).__tzCalls ||= []).push(['voice-cancel']); }};
+const appImManager = {chat: {peerId: 1, input: {recordingController: rc, btnSend: document.querySelector('.tz-chat .btn-send'), inputContainer: document.querySelector('.tz-chat .chat-input-container')}}};
+
 startDs();
 startAnim();
 startMobileNav();
 
 (window as any).__tz = {
   ready: true,
+  appImManager, rc, deleteBubble,
   rootScope, setDsPrefs, dsPrefs, currentTier, haptic, openMenu, toast, vib,
   calls: () => (window as any).__tzCalls || [],
   theme: () => (window as any).__tzTheme || []

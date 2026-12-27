@@ -207,3 +207,71 @@ test('tebranish: kalit va surishda qisqa tebranish; o\'chirilsa yo\'q', async({d
   await ds.locator('#cb').dispatchEvent('change');
   expect(await ds.evaluate(() => (window as any).__tz.vib.length)).toBe(n);
 });
+
+// ---------------------------------------------------------------- fx.ts: o'chirish va ovozli xabar animatsiyalari
+const openChat = async(p: Page) => {
+  await p.evaluate(() => document.documentElement.classList.add('show-chat'));
+  await p.waitForFunction(() => !!(window as any).__tz.appImManager);
+  await p.waitForTimeout(1700);                               // fx.ts yuklanib, `.bubbles-remover` ni kuzata boshlasin
+};
+const canvasPixels = (p: Page) => p.evaluate(() => {
+  const c = document.querySelector<HTMLCanvasElement>('.tz-fx-canvas');
+  if(!c) return 0;
+  const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+  let n = 0; for(let i = 3; i < d.length; i += 16) if(d[i] > 0) n++;
+  return n;
+});
+
+test('o\'chirish: xabar chang bo\'lib sochiladi, keyin hech narsa qolmaydi', async({ds}, info) => {
+  await openChat(ds);
+  await ds.evaluate(() => (window as any).__tz.deleteBubble(3));
+  await expect(ds.locator('.bubble.tz-dusting')).toHaveCount(1);
+  await ds.waitForTimeout(200);
+  await shot(ds, info, 'ochirish-chang');
+  expect(await canvasPixels(ds)).toBeGreaterThan(20);
+  await expect(ds.locator('.tz-fx-canvas')).toHaveCount(0, {timeout: 3000});   // tozalanadi
+  await expect(ds.locator('.bubble[data-mid="3"]')).toHaveCount(0);
+});
+
+test('o\'chirish: Reduce Motion\'da zarracha yo\'q', async({ds}) => {
+  await ds.emulateMedia({reducedMotion: 'reduce'});
+  await tz(ds, 'setDsPrefs', {});
+  await openChat(ds);
+  await ds.evaluate(() => (window as any).__tz.deleteBubble(2));
+  await ds.waitForTimeout(100);
+  await expect(ds.locator('.tz-fx-canvas')).toHaveCount(0);
+  await expect(ds.locator('.tz-dusting')).toHaveCount(0);
+});
+
+test('ovozli xabar: yuborilganda halqalar va kapsula uchadi, yuborish ishlaydi', async({ds}, info) => {
+  await openChat(ds);
+  await ds.locator('.tz-chat .btn-send').dispatchEvent('pointerdown');
+  await ds.evaluate(() => (window as any).__tz.rc.handleSendButtonClick());
+  await expect(ds.locator('.tz-fx-pill')).toHaveCount(1);
+  await ds.waitForTimeout(160);
+  await shot(ds, info, 'ovoz-yuborish');
+  expect(await tz(ds, 'calls')).toContainEqual(['voice-send']);
+  await expect(ds.locator('.tz-fx-pill, .tz-fx-ring')).toHaveCount(0, {timeout: 2000});
+});
+
+test('ovozli xabar: bekor qilinsa mikrofon savatga tushadi, bekor qilish ishlaydi', async({ds}, info) => {
+  await openChat(ds);
+  await ds.locator('.tz-chat .btn-send').dispatchEvent('pointerdown');
+  await ds.evaluate(() => (window as any).__tz.rc.onCancelRecordClick());
+  await expect(ds.locator('.tz-fx-bin .tz-fx-mic')).toHaveCount(1);
+  await ds.waitForTimeout(300);
+  await shot(ds, info, 'ovoz-bekor');
+  expect(await tz(ds, 'calls')).toContainEqual(['voice-cancel']);
+  await expect(ds.locator('.tz-fx-bin')).toHaveCount(0, {timeout: 2000});
+  // yozilmayotganda (active=false) chaqirilsa animatsiya yo'q
+  await ds.evaluate(() => (window as any).__tz.rc.onCancelRecordClick());
+  await expect(ds.locator('.tz-fx-bin')).toHaveCount(0);
+});
+
+test('chatni o\'chirish: tasdiqlangach qator joyida chang', async({ds}) => {
+  await ds.waitForTimeout(1700);
+  await ds.locator('.chatlist-chat').nth(3).dispatchEvent('contextmenu');
+  await ds.evaluate(() => { document.querySelector('.chatlist-chat[data-peer-id="103"]')!.remove(); (window as any).__tz.rootScope.dispatchEvent('dialog_drop', {peerId: 103}); });
+  await ds.waitForTimeout(60);
+  expect(await canvasPixels(ds)).toBeGreaterThan(20);
+});

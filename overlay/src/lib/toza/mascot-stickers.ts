@@ -2,7 +2,10 @@
 // foydalanuvchilar ham chaqira oladi). To'plam Telegram'da sizga tegishli bo'ladi: Toza'si yo'q odamlar ham ko'radi va qo'shib oladi.
 // Rasmlar shu brauzerda chiziladi (SVG → 512×512 WebP/PNG), Telegram'ga sizning akkauntingiz orqali yuklanadi.
 import rootScope from '@lib/rootScope';
+import {stateDef} from './mascot-core';
 import type {Look, StateName} from './mascot-core';
+import {FRAME, ready3d, still3d} from './mascot-3d';
+import {FACE_PARTS} from './mascot-svg';
 import {View} from './mascot';
 import {MASCOT_CSS} from './mascot-css';
 
@@ -31,6 +34,31 @@ export function stickerSvg(look: Look, state: StateName): string {
     `<g class="tzc" ${attrs} style="${vars.replace(/"/g, '\'')}">${inner}</g></svg>`;
 }
 
+/** 3D stiker: personaj 512×512 maydonni to'ldiradi (atrofidagi bo'sh joy kesiladi). */
+function sticker3d(look: Look, state: StateName): HTMLCanvasElement | null {
+  if(!ready3d()) return null;
+  const d = stateDef(state), f = FACE_PARTS[d.face], side = 760;
+  const src = still3d({look, motion: d.motion, prop: d.prop, eyes: f.eyes, mouth: f.mouth === 'base' ? look.mouth : f.mouth, brows: f.brows, cheeks: !!f.cheeks, lid: !!f.lid, micro: '', sleep: false}, side);
+  if(!src) return null;
+  const g0 = src.getContext('2d')!, px = g0.getImageData(0, 0, src.width, src.height).data;
+  let x0 = src.width, y0 = src.height, x1 = 0, y1 = 0;
+  for(let y = 0; y < src.height; y += 2) for(let x = 0; x < src.width; x += 2) if(px[(y * src.width + x) * 4 + 3] > 12) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const s = Math.max(x1 - x0, y1 - y0, side / FRAME.h) + 8, c = document.createElement('canvas');
+  c.width = c.height = 512;
+  c.getContext('2d')!.drawImage(src, (x0 + x1 - s) / 2, (y0 + y1 - s) / 2, s, s, 0, 0, 512, 512);
+  return c;
+}
+async function toBlob(c: HTMLCanvasElement): Promise<{blob: Blob; mime: string}> {
+  const mime = c.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/png';
+  const blob = await new Promise<Blob>((ok, bad) => c.toBlob((b) => b ? ok(b) : bad(new Error('canvas')), mime, 0.95));
+  return {blob, mime};
+}
+async function stickerImage(look: Look, state: StateName) {
+  const c = sticker3d(look, state);
+  await new Promise((r) => setTimeout(r));                                      // 16 ta rasm ketma-ket chizilganda sahifa qotmasin
+  return c ? toBlob(c) : toImage(stickerSvg(look, state));
+}
+
 async function toImage(svg: string): Promise<{blob: Blob; mime: string}> {
   const img = new Image();
   img.decoding = 'async';
@@ -40,15 +68,12 @@ async function toImage(svg: string): Promise<{blob: Blob; mime: string}> {
     const c = document.createElement('canvas');
     c.width = c.height = 512;
     c.getContext('2d')!.drawImage(img, 0, 0, 512, 512);
-    const webp = c.toDataURL('image/webp').startsWith('data:image/webp');
-    const mime = webp ? 'image/webp' : 'image/png';
-    const blob = await new Promise<Blob>((ok, bad) => c.toBlob((b) => b ? ok(b) : bad(new Error('canvas')), mime, 0.95));
-    return {blob, mime};
+    return await toBlob(c);
   } finally { URL.revokeObjectURL(url); }
 }
 export async function stickerPreviews(look: Look): Promise<string[]> {
   const out: string[] = [];
-  for(const [s] of STICKERS) out.push(URL.createObjectURL((await toImage(stickerSvg(look, s))).blob));
+  for(const [s] of STICKERS) out.push(URL.createObjectURL((await stickerImage(look, s)).blob));
   return out;
 }
 
@@ -62,7 +87,7 @@ export async function createPack(look: Look, title: string, progress: (i: number
   const items: any[] = [];
   for(let i = 0; i < STICKERS.length; i++) {
     const [state, emoji] = STICKERS[i];
-    const {blob, mime} = await toImage(stickerSvg(look, state));
+    const {blob, mime} = await stickerImage(look, state);
     const name = `tozachi-${i + 1}.${mime === 'image/webp' ? 'webp' : 'png'}`;
     const file = await mgr.apiFileManager.upload({file: blob, fileName: name});
     const media: any = await mgr.apiManager.invokeApi('messages.uploadMedia', {

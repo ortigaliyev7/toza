@@ -74,6 +74,17 @@
             </intent-filter>
         </service>
 
+        <!-- Bosh ekran vidjeti: yangi xabarli chatlar (Toza bildirishnomalaridan) va tez tugmalar -->
+        <receiver
+            android:name=".TozaWidget"
+            android:label="@string/widgetName"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/toza_widget_info" />
+        </receiver>
+
         <!-- Google Play Billing: veb-sahifadagi PaymentRequest('https://play.google.com/billing') shu oynani ochadi -->
         <activity
             android:name="com.google.androidbrowserhelper.playbilling.provider.PaymentActivity"

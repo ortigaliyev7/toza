@@ -263,3 +263,105 @@ test('bayramlar: Yangi yil, Navro\'z, Ramazon, hayit', () => {
   const l = sanitizeLook({hat: 'doppi', extra: 'tulips'});
   assert.deepEqual(decodeLook(encodeLook(l)), l);
 });
+
+test('ism: tozalanadi, 16 belgigacha, bo\'sh bo\'lsa Tozachi; boshqa qurilmaga ko\'chadi', async() => {
+  const {sanitizeName, DEFAULT_NAME} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  assert.equal(sanitizeName('  Dumbul  '), 'Dumbul');
+  assert.equal(sanitizeName('<b>Ali</b>'), 'bAli/b');
+  assert.equal(sanitizeName(''), DEFAULT_NAME);
+  assert.equal(sanitizeName(42), DEFAULT_NAME);
+  assert.equal(Array.from(sanitizeName('😀'.repeat(30))).length, 16);
+  assert.equal(sanitizeBehavior({name: 'Mushuk'}).name, 'Mushuk');
+  assert.equal(sanitizeBehavior({}).roam, false);
+  assert.equal(sanitizeBehavior({roam: true}).roam, false, 'eski saqlangan odatiy qiymat hisobga olinmaydi');
+  assert.equal(sanitizeBehavior({where: 'always', roam: true}).roam, true);
+});
+
+test('mehmonga borish: paket faqat tayyor gap raqami va ism bilan; noto\'g\'ri raqam/ism rad etiladi', async() => {
+  const {VISIT_LINES} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  const p = {k: 'visit', n: 'abcd1234', t: 2, nm: 'Dumbul', l: encodeLook(DEFAULT_LOOK)};
+  const raw = encodePacket(p);
+  assert.ok(raw.length <= MAX_PACKET);
+  assert.deepEqual(decodePacket(raw), p);
+  const bad = (o) => decodePacket(JSON.stringify({v: 1, a: [], tozachi: {k: 'visit', n: 'abcd1234', ...o}}));
+  assert.equal(bad({t: VISIT_LINES.length}), null);
+  assert.equal(bad({t: -1}), null);
+  assert.equal(bad({t: 'salom'}), null);
+  assert.equal(bad({t: 0, nm: '<script>'}), null);
+  assert.equal(bad({t: 0, nm: 'x'.repeat(40)}), null);
+  assert.equal(bad({t: 0, text: 'erkin matn'})?.text, undefined);
+  // mehmon kelganda: avtojavob qo'l silkitish, javobga javob yo'q
+  const r = reactTo(decodePacket(raw), {myLastJoyAt: -Infinity, now: 0, autoReply: true, helloAnswered: false});
+  assert.equal(r.myState, 'notice');
+  assert.equal(r.reply?.k, 'wave');
+  assert.equal(reactTo({...p, r: 1}, {myLastJoyAt: -Infinity, now: 0, autoReply: true, helloAnswered: false}).reply, null);
+});
+
+test('o\'z rasmi: fon chetdan olib tashlanadi, ichki oq joy qoladi; faqat rasm data URL qabul qilinadi', async() => {
+  const {removeBackground, opaqueBox, sanitizeImg, MAX_IMG} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  // 10×10 oq fon, o'rtada 4×4 ko'k kvadrat, uning ichida 1 ta oq piksel (ko'z)
+  const w = 10, h = 10, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  const set = (x, y, r, g, b) => { const i = (y * w + x) * 4; px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255; };
+  for(let y = 3; y < 7; y++) for(let x = 3; x < 7; x++) set(x, y, 20, 90, 230);
+  set(4, 4, 255, 255, 255);
+  const cut = removeBackground(px, w, h);
+  assert.ok(cut > 0.8);
+  assert.equal(px[(0 * w + 0) * 4 + 3], 0);
+  assert.equal(px[(4 * w + 4) * 4 + 3], 255, 'ichidagi oq piksel saqlanadi');
+  assert.deepEqual(opaqueBox(px, w, h), {x: 3, y: 3, w: 4, h: 4});
+  assert.equal(sanitizeImg('data:image/webp;base64,AAAA'), 'data:image/webp;base64,AAAA');
+  assert.equal(sanitizeImg('data:image/svg+xml;base64,AAAA'), '');
+  assert.equal(sanitizeImg('javascript:alert(1)'), '');
+  assert.equal(sanitizeImg('data:image/png;base64,' + 'A'.repeat(MAX_IMG)), '');
+  assert.equal(sanitizePrefs({img: 'data:image/png;base64,QUJD'}).img, 'data:image/png;base64,QUJD');
+  // rasmli SVG: rasm va hissiyot belgisi bor, chizilgan yuz yo'q
+  const svg = mascotSvg(DEFAULT_LOOK, 'tzc', 'data:image/png;base64,QUJD');
+  assert.match(svg, /<image class="tzc-img" href="data:image\/png;base64,QUJD"/);
+  assert.match(svg, /tzc-badge/);
+  assert.doesNotMatch(svg, /tzc-blinker/);
+});
+
+test('yangi chizilish: har chaqiruvda gradient id takrorlanmaydi', () => {
+  const a = mascotSvg(DEFAULT_LOOK), b = mascotSvg(DEFAULT_LOOK);
+  const id = (s) => /radialGradient id="([^"]+)"/.exec(s)[1];
+  assert.notEqual(id(a), id(b));
+  assert.match(a, new RegExp(`url\\(#${id(a)}\\)`));
+});
+
+test('qachon ko\'rinsin: odatda faqat chatlar ro\'yxatida, chatda esa sherik kelganda', async() => {
+  const {showsOn, calmAllows} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  assert.equal(sanitizeBehavior({}).where, 'calm');
+  assert.equal(sanitizeBehavior({where: 'xyz'}).where, 'calm');
+  for(const s of ['chat', 'search', 'profile', 'settings', 'hidden']) assert.equal(showsOn('calm', s, false), false, s);
+  assert.equal(showsOn('calm', 'chatlist', false), true);
+  assert.equal(showsOn('calm', 'chat', true), true);
+  assert.equal(showsOn('always', 'profile', false), true);
+  assert.equal(showsOn('always', 'hidden', true), false);
+  assert.equal(calmAllows('backup'), false);
+  assert.equal(calmAllows('tap'), true);
+});
+
+test('3D: shakldan yopiq, silliq to\'r (mesh) chiqadi; pozalar hamma harakatda chekli va joyida', async() => {
+  const {ball, meshSdf, poseFor, Springs, REST, JOINTS} = await import('../overlay/src/lib/toza/mascot-3d-core.ts');
+  const m = meshSdf(ball(0, 0, 0, 1), [-1.2, -1.2, -1.2], [1.2, 1.2, 1.2], 0.15);
+  assert.ok(m.idx.length > 300 && m.idx.length % 3 === 0);
+  for(let i = 0; i < m.pos.length; i += 3) {
+    assert.ok(Math.abs(Math.hypot(m.pos[i], m.pos[i + 1], m.pos[i + 2]) - 1) < 0.06);
+    assert.ok(m.pos[i] * m.nor[i] + m.pos[i + 1] * m.nor[i + 1] + m.pos[i + 2] * m.nor[i + 2] > 0.8, 'normal tashqariga');
+  }
+  const edges = new Map();                                       // har bir qirra aynan ikki uchburchakda: teshik yo'q
+  for(let i = 0; i < m.idx.length; i += 3) for(const [a, b] of [[0, 1], [1, 2], [2, 0]]) {
+    const k = [m.idx[i + a], m.idx[i + b]].sort((x, y) => x - y).join();
+    edges.set(k, (edges.get(k) || 0) + 1);
+  }
+  assert.ok([...edges.values()].every((n) => n === 2));
+  for(const s of Object.keys(STATES)) for(let t = 0; t < 4; t += 0.13) {
+    const p = poseFor(STATES[s].motion, t, 1.4, 1);
+    for(const j of JOINTS) assert.ok(Number.isFinite(p[j]), `${s}.${j}`);
+    assert.ok(Math.abs(p.y) < 1.5, s);
+  }
+  const sp = new Springs();
+  const target = {...REST, ra: 2.5};
+  for(let i = 0; i < 240; i++) sp.step(target, 1 / 60);
+  assert.ok(Math.abs((sp.v?.ra ?? sp.pose?.ra ?? sp.cur?.ra) - 2.5) < 0.05);
+});

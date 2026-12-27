@@ -35,6 +35,19 @@
   .toasts-container{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:30}
   .toast{padding:.5rem 1rem;background:rgba(0,0,0,.66);color:#fff;border-radius:10px;opacity:0;transition:opacity .2s}
   .toast.is-visible{opacity:1}
+  .tz-chat{position:fixed;inset:0;display:none;flex-direction:column;background:var(--background-color);z-index:8}
+  html.show-chat .tz-chat{display:flex}
+  .bubbles{flex:1;position:relative;overflow:hidden}
+  .bubbles-inner{display:flex;flex-direction:column;gap:6px;padding:12px;justify-content:flex-end;min-height:100%;box-sizing:border-box}
+  .bubbles-remover{position:absolute;inset:0;pointer-events:none;padding:0;min-height:0}
+  .bubble{display:flex}
+  .bubble.is-out{justify-content:flex-end}
+  .bubble-content{max-width:78%;padding:8px 12px;border-radius:16px;background:var(--surface-color);font-size:15px}
+  .bubble.is-out .bubble-content{background:#d9f2ff}
+  html.night .bubble.is-out .bubble-content{background:#2b5278}
+  .chat-input{display:flex;align-items:center;gap:8px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  .chat-input-container{flex:1;height:48px;border-radius:24px;background:var(--surface-color);display:flex;align-items:center;padding:0 16px;color:var(--secondary-text-color)}
+  .btn-send{width:48px;height:48px;border-radius:50%;border:0;background:var(--primary-color);color:#fff;font-size:20px}
 </style>
 </head>
 <body class="animation-level-2">
@@ -42,6 +55,12 @@
   <div class="sidebar-header"><div class="title">Chatlar</div><div class="input-search"><input class="input-search-input" placeholder="Qidiruv"></div></div>
   <div id="folders-container"><div class="scrollable"><ul class="chatlist"></ul></div></div>
 </div></div>
+<div class="tz-chat"><div class="bubbles"><div class="bubbles-inner">
+  <div class="bubble" data-mid="1"><div class="bubble-content"><span class="message">Salom! Bugun uchrashamizmi?</span></div></div>
+  <div class="bubble is-out" data-mid="2"><div class="bubble-content"><span class="message">Ha, soat 6 da</span></div></div>
+  <div class="bubble is-out" data-mid="3"><div class="bubble-content"><span class="message">Bu xabarni o'chiraman, mana chang bo'lib ketadi</span></div></div>
+</div><div class="bubbles-remover bubbles-inner"></div></div>
+<div class="chat-input"><div class="chat-input-container">● 0:03 yozilmoqda</div><button class="btn-send" aria-label="Yuborish">➤</button></div></div>
 <div class="toasts-container"></div>
 <script type="module" src="out/ds-entry.js"></script>
 </body>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widgetBg">#F2FFFFFF</color>
+    <color name="widgetBtn">#140A84FF</color>
+    <color name="widgetText">#0F1419</color>
+    <color name="widgetSub">#8A8A8E</color>
+    <color name="widgetAccent">#0A84FF</color>
+
+    <string name="widgetName">Toza: yangi xabarlar</string>
+    <string name="widgetNone">Yangi xabar yo\'q</string>
+    <string name="widgetSome">%1$d ta chatda yangi xabar</string>
+    <string name="widgetSearch">Qidiruv</string>
+    <string name="widgetSaved">Saqlangan</string>
+    <string name="widgetNew">Yangi</string>
+    <string name="widgetUnread">O\'qilmagan</string>
+
+    <style name="TozaWidgetChat">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textColor">@color/widgetText</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:visibility">gone</item>
+    </style>
+    <style name="TozaWidgetBtn">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_marginStart">2dp</item>
+        <item name="android:layout_marginEnd">2dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:background">@drawable/widget_btn</item>
+        <item name="android:textColor">@color/widgetAccent</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+</resources>
