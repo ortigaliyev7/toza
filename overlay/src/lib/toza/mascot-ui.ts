@@ -7,6 +7,7 @@ import {
   ACCENT_COLORS, BODY_COLORS, CHARACTERS, EXTRAS, EYES, EYE_COLORS, HATS, MARKS, MIMICS, MOUTHS, NECKS, OUTFITS, SHAPES, SIZES, stateDef
 } from './mascot-core';
 import type {Behavior, Look, StateName, Unlock} from './mascot-core';
+import {NAME_MAX, MAX_IMG, opaqueBox, removeBackground, sanitizeName} from './mascot-core';
 import {PREFS_EVENT, View, effectiveLook, hideFor, isPremium, mascotPrefs, mascotStats, setMascotPrefs, syncBlocked, syncBlockedReason, todayHoliday} from './mascot';
 import {MASCOT_CSS} from './mascot-css';
 
@@ -60,7 +61,7 @@ function swatches(colors: readonly string[], get: () => string, set: (v: string)
   for(const c of colors) {
     const lock = kind ? lockText({kind, value: c}) : '';
     const b = el('button', 'tzc-sw' + (lock ? ' tzc-locked' : '')) as HTMLButtonElement;
-    b.type = 'button'; b.dataset.v = c; b.style.background = c; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', c + (lock ? ' (qulflangan)' : ''));
+    b.type = 'button'; b.dataset.v = c; b.style.background = c; b.style.setProperty('--c', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', c + (lock ? ' (qulflangan)' : ''));
     b.onclick = () => { if(lock) { lockNote(lock); return; } set(c); paint(); };
     wrap.append(b);
   }
@@ -77,8 +78,19 @@ function check(text: string, sub: string, get: () => boolean, set: (v: boolean) 
   paint();
   return row;
 }
-const sec = (head: string, ...k: Node[]) => el('div', 'tz-sec', el('b', '', head), ...k);
+const sec = (head: string, ...k: Node[]) => el('div', 'tz-sec', ...(head ? [el('b', '', head)] : []), ...k);
 const hint = (t: string) => el('div', 'tz-hint', t);
+
+/** Tayyor Tozachilar: bir bosishda butun ko'rinish (faqat ochiq aksessuarlar). */
+export const PRESETS: {name: string; look: Partial<Look>}[] = [
+  {name: 'Klassik', look: {body: '#FFFFFF', accent: '#2DD4BF', shape: 'drop', eyes: 'oval', mouth: 'smile', glasses: false, headphones: false, hat: 'none', neck: 'bandana', outfit: 'none', extra: 'none', mark: 'star', character: 'cheerful'}},
+  {name: 'Shirin', look: {body: '#FFE9F1', accent: '#F472B6', shape: 'round', eyes: 'big', mouth: 'grin', glasses: false, headphones: false, hat: 'none', neck: 'scarf', outfit: 'none', extra: 'blush', mark: 'heart', character: 'cheerful'}},
+  {name: 'Sportchi', look: {body: '#FFFFFF', accent: '#3B82F6', shape: 'drop', eyes: 'round', mouth: 'grin', glasses: false, headphones: false, hat: 'cap', neck: 'bandana', outfit: 'none', extra: 'none', mark: 'star', character: 'active'}},
+  {name: 'Olim', look: {body: '#E6F0FF', accent: '#0F2A4A', shape: 'tall', eyes: 'calm', mouth: 'small', glasses: true, headphones: false, hat: 'none', neck: 'scarf', outfit: 'none', extra: 'none', mark: 'none', character: 'serious'}},
+  {name: 'Musiqachi', look: {body: '#FFF1E3', accent: '#FB923C', shape: 'round', eyes: 'oval', mouth: 'smile', glasses: false, headphones: true, hat: 'none', neck: 'bandana', outfit: 'none', extra: 'none', mark: 'star', character: 'cheerful'}},
+  {name: 'Sokin', look: {body: '#E8F7F3', accent: '#22C55E', shape: 'round', eyes: 'calm', mouth: 'small', glasses: false, headphones: false, hat: 'hat', neck: 'scarf', outfit: 'none', extra: 'none', mark: 'moon', character: 'calm'}}
+];
+const presetMatch = (p: Partial<Look>, l: Look) => (Object.keys(p) as (keyof Look)[]).every((k) => k === 'accent' || p[k] === l[k]);
 
 /** Sozlamalar sahifasining ichi (Toza sozlamalari oynasiga ham, alohida oynaga ham qo'yiladi). */
 export function mascotSettingsView(focus = ''): HTMLElement {
@@ -86,15 +98,15 @@ export function mascotSettingsView(focus = ''): HTMLElement {
     const st = document.createElement('style'); st.id = 'tzc-style'; st.textContent = MASCOT_CSS; document.head.append(st);
   }
   const look = () => mascotPrefs().look, beh = () => mascotPrefs().behavior;
-  const setL = (p: Partial<Look>) => { setMascotPrefs({look: p}); preview.setLook(effectiveLook(look())); };
+  const setL = (p: Partial<Look>) => { setMascotPrefs({look: p}); preview.setLook(effectiveLook(look()), mascotPrefs().img); };
   const setB = (p: Partial<Behavior>) => { setMascotPrefs({behavior: p}); preview.setTempo(beh().speed, {low: 0.55, normal: 1, high: 1.4}[beh().intensity]); paintHidden(); };
 
-  const preview = new View(effectiveLook(look()));
+  const preview = new View(effectiveLook(look()), mascotPrefs().img);
   preview.setTempo(beh().speed, {low: 0.55, normal: 1, high: 1.4}[beh().intensity]);
   const box = el('div', 'tzc-preview', preview.el);
-  const lockMsg = el('div', 'tz-hint');
-  lockMsg.setAttribute('role', 'status');
-  lockNote = (t) => { lockMsg.textContent = '🔒 ' + t; preview.set('emo_thinking'); setTimeout(() => preview.set('idle'), 1500); };
+  const lockMsg = el('div', 'tz-hint'), lockMsg2 = el('div', 'tz-hint');
+  lockMsg.setAttribute('role', 'status'); lockMsg2.setAttribute('role', 'status');
+  lockNote = (t) => { lockMsg.textContent = lockMsg2.textContent = '🔒 ' + t; preview.set('emo_thinking'); setTimeout(() => preview.set('idle'), 1500); };
   const hol = todayHoliday();
   let t = 0;
   const show = (s: StateName) => {
@@ -129,9 +141,30 @@ export function mascotSettingsView(focus = ''): HTMLElement {
 
   const syncNote = syncBlocked() ? hint(syncBlockedReason()) : hint('Shaxsiy chatda ikkala tomonda Toza ochiq bo\'lsa, Tozachilar bir-birini ko\'radi va harakatlarga javob beradi. Telegram\'ning real vaqt kanali orqali faqat harakat nomi boradi (masalan, «qo\'l silkitish»): xabar matni, chat nomi va boshqa ma\'lumot yuborilmaydi.');
 
-  const view = el('div', 'tzc-settings',
-    box,
-    hint('Tozachiga tegsangiz hissiyotlar almashadi. Pastdagi tugmalar har bir holatni ko\'rsatadi.'),
+  // ---- oddiy foydalanuvchi uchun: tayyor Tozachi, rang, harakat miqdori, yashirish. Qolgani «Ko'proq sozlash» ichida.
+  const presetBox = el('div', 'tzc-presets');
+  const paintPresets = () => presetBox.querySelectorAll<HTMLElement>('.tzc-preset').forEach((b) => {
+    const on = presetMatch(PRESETS[Number(b.dataset.i)].look, look());
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  });
+  PRESETS.forEach((pr, i) => {
+    const v = new View(effectiveLook({...look(), ...pr.look}));
+    v.el.classList.add('tzc-static');
+    v.el.style.setProperty('--tzc-w', '58px');
+    v.set('idle', true);
+    const b = el('button', 'tzc-preset', v.el, el('span', '', pr.name)) as HTMLButtonElement;
+    b.type = 'button'; b.dataset.i = String(i);
+    b.onclick = () => { setL({...pr.look}); preview.set('emo_happy'); setTimeout(() => preview.set('idle'), 1400); paintPresets(); paintAccent(); };
+    presetBox.append(b);
+  });
+  paintPresets();
+  const paintAccent = () => presetBox.closest('.tzc-settings')?.querySelectorAll<HTMLElement>('.tzc-swatches[aria-label="Rang"] .tzc-sw').forEach((b) => {
+    const on = b.dataset.v === look().accent; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on));
+  });
+  const level = (): 'low' | 'normal' | 'high' => beh().intensity;
+  const more = el('details', 'tzc-more') as HTMLDetailsElement;
+  more.append(el('summary', '', 'Ko\'proq sozlash'),
+    hint('Har bir holatni ko\'rish:'),
     testRow,
     sec('Asosiy',
       check('Tozachi', 'Ekrandagi jonli hamroh. Ilovada nima bo\'layotganiga javob beradi.', () => beh().on, (v) => setB({on: v}), 'spark'),
@@ -156,7 +189,7 @@ export function mascotSettingsView(focus = ''): HTMLElement {
       el('b', '', 'Bo\'yin'), choice(NECKS.map((v) => [v, label(v)] as [Look['neck'], string]), () => look().neck, (v) => setL({neck: v}), 'neck'),
       el('b', '', 'Kiyim'), choice(OUTFITS.map((v) => [v, label(v)] as [Look['outfit'], string]), () => look().outfit, (v) => setL({outfit: v}), 'outfit'),
       el('b', '', 'Maxsus bezak'), choice(EXTRAS.map((v) => [v, label(v)] as [Look['extra'], string]), () => look().extra, (v) => setL({extra: v}), 'extra'),
-      lockMsg),
+      lockMsg2),
     sec('Xarakter',
       choice(CHARACTERS.map((v) => [v, label(v, 'char')] as [Look['character'], string]), () => look().character, (v) => setL({character: v})),
       hint('Xarakter bo\'sh turgandagi harakatlarni belgilaydi: faol tez-tez sakraydi, tinch va jiddiy kamroq qimirlaydi, uyquchan esnaydi.')),
@@ -168,13 +201,38 @@ export function mascotSettingsView(focus = ''): HTMLElement {
     sec('Yutuqlar', ...achievementRows(), hint('Har bir yutuq yangi aksessuar ochadi. Toj, xudi va ikki maxsus rang — Toza Premium («To\'liq tarif») bilan.')),
     sec('Bayramlar',
       check('Bayram liboslari', 'Yangi yil (25-dekabr – 7-yanvar), Navro\'z (18–24-mart), Ramazon va Ramazon hayitida Tozachi maxsus libos kiyadi.' + (hol ? ` Bugun: ${hol}.` : ''), () => beh().holidays, (v) => { setB({holidays: v}); preview.setLook(effectiveLook(look())); }, 'spark')),
-    stickersSec(),
     sec('Boshqa Toza foydalanuvchilari bilan',
       check('Sinxronizatsiya', 'Suhbatdoshning Tozachisi bilan real vaqtda salomlashish, yurakcha, birga sakrash.', () => beh().sync, (v) => setB({sync: v}), 'users'),
       check('Avtomatik javob', 'Sherik qo\'l silkitsa yoki yurakcha yuborsa, Tozachingiz o\'zi javob qaytaradi.', () => beh().autoReply, (v) => setB({autoReply: v}), 'chat'),
       syncNote),
     sec('Boshqa qurilmada',
-      hint('Tozachi ko\'rinishi Toza zaxirasi yoqilgan bo\'lsa shifrlangan holda zaxiraga yoziladi: yangi qurilmada tiklash kodi bilan zaxira tiklansa, Tozachingiz ham qaytadi. Sozlamalar zaxira fayliga ham kiradi.'))
+      hint('Tozachi ko\'rinishi Toza zaxirasi yoqilgan bo\'lsa shifrlangan holda zaxiraga yoziladi: yangi qurilmada tiklash kodi bilan zaxira tiklansa, Tozachingiz ham qaytadi. Sozlamalar zaxira fayliga ham kiradi.')));
+  if(focus === 'more') more.open = true;
+  // ism
+  const nameIn = el('input', 'tzc-name') as HTMLInputElement;
+  nameIn.type = 'text'; nameIn.maxLength = NAME_MAX * 2; nameIn.value = beh().name; nameIn.placeholder = 'Tozachi';
+  nameIn.setAttribute('aria-label', 'Tozachining ismi'); nameIn.autocomplete = 'off';
+  nameIn.addEventListener('change', () => { const v = sanitizeName(nameIn.value); nameIn.value = v; setB({name: v}); preview.set('emo_happy'); setTimeout(() => preview.set('idle'), 1200); });
+  // o'z rasmidan
+  const imgSec = customImageSec(() => preview.setLook(effectiveLook(look()), mascotPrefs().img));
+  const view = el('div', 'tzc-settings',
+    box,
+    hint('Tozachiga tegib ko\'ring: kayfiyati almashadi.'),
+    sec('',
+      check('Tozachi', 'Ekrandagi jonli hamroh', () => beh().on, (v) => setB({on: v}), 'spark')),
+    sec('Ismi', nameIn, hint('Ism suhbatdoshingizga ham ko\'rinadi (Tozachingiz uning ekranida shu ism bilan chiqadi).')),
+    sec('Tayyor Tozachilar', presetBox),
+    sec('Rang', swatches(ACCENT_COLORS, () => look().accent, (v) => { setL({accent: v}); paintPresets(); }, 'Rang', 'accent'), lockMsg),
+    sec('Qancha harakat qilsin',
+      choice<'low' | 'normal' | 'high'>([['low', 'Kam'], ['normal', 'O\'rtacha'], ['high', 'Ko\'p']], level,
+        (v) => setB({intensity: v, speed: v === 'low' ? 0.8 : v === 'high' ? 1.15 : 1}))),
+    imgSec,
+    sec('Erkinlik',
+      check('Ekranda sayr qilsin', 'Bo\'sh turganda chatlar ro\'yxati va yozish maydoni bo\'ylab o\'zi yurib turadi.', () => beh().roam, (v) => setB({roam: v}), 'spark'),
+      hint('Shaxsiy chatda Tozachiga tegsangiz, «mehmonga borsin» bo\'limi chiqadi: u ekraningizdan chiqib, suhbatdosh telefoniga o\'tadi va tanlangan gapni aytib qaytadi.')),
+    sec('Vaqtincha yashirish', hideBtns, hiddenNote),
+    stickersSec(),
+    more
   );
   if(focus === 'stickers') requestAnimationFrame(() => view.querySelector('.tzc-stk')?.scrollIntoView({block: 'start'}));
   const onPrefs = () => { if(!view.isConnected) window.removeEventListener(PREFS_EVENT, onPrefs); else paintHidden(); };
@@ -251,4 +309,69 @@ export function openMascotSettings(focus = '') {
   (panel.firstChild as HTMLElement).setAttribute('style', 'display:flex;align-items:center;justify-content:space-between;');
   back.append(panel);
   document.body.append(back);
+}
+
+// ---------------------------------------------------------------- o'z rasmidan Tozachi
+const IMG_SIDE = 256;
+async function loadBitmap(file: File): Promise<CanvasImageSource & {width: number; height: number}> {
+  if('createImageBitmap' in window) return createImageBitmap(file);
+  const img = new Image();
+  const url = URL.createObjectURL(file);
+  try { await new Promise<void>((ok, bad) => { img.onload = () => ok(); img.onerror = () => bad(new Error('img')); img.src = url; }); return img; } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+/** Rasmni kichraytiradi, fonini olib tashlaydi (ixtiyoriy), bo'sh chetlarini kesadi va WebP (bo'lmasa PNG) data URL qaytaradi. */
+export async function prepareImage(file: File, cutBg: boolean): Promise<string> {
+  const src = await loadBitmap(file);
+  const k = Math.min(1, IMG_SIDE * 2 / Math.max(src.width, src.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(src.width * k)); c.height = Math.max(1, Math.round(src.height * k));
+  const g = c.getContext('2d', {willReadFrequently: true})!;
+  g.drawImage(src, 0, 0, c.width, c.height);
+  const data = g.getImageData(0, 0, c.width, c.height);
+  if(cutBg) removeBackground(data.data, c.width, c.height);
+  const box = opaqueBox(data.data, c.width, c.height) || {x: 0, y: 0, w: c.width, h: c.height};
+  g.putImageData(data, 0, 0);
+  for(const side of [IMG_SIDE, 200, 160]) {
+    const s = Math.min(1, side / Math.max(box.w, box.h));
+    const o = document.createElement('canvas');
+    o.width = Math.max(1, Math.round(box.w * s)); o.height = Math.max(1, Math.round(box.h * s));
+    o.getContext('2d')!.drawImage(c, box.x, box.y, box.w, box.h, 0, 0, o.width, o.height);
+    let url = o.toDataURL('image/webp', 0.86);
+    if(!url.startsWith('data:image/webp')) url = o.toDataURL('image/png');
+    if(url.length <= MAX_IMG) return url;
+  }
+  throw new Error('big');
+}
+function customImageSec(onChange: () => void): HTMLElement {
+  const file = el('input') as HTMLInputElement;
+  file.type = 'file'; file.accept = 'image/png,image/jpeg,image/webp'; file.hidden = true;
+  const cut = el('input') as HTMLInputElement;
+  cut.type = 'checkbox'; cut.checked = true;
+  const status = el('div', 'tz-hint');
+  status.setAttribute('role', 'status');
+  const pick = el('button', '', mascotPrefs().img ? 'Boshqa rasm' : 'Rasm yuklash') as HTMLButtonElement;
+  pick.type = 'button';
+  pick.onclick = () => file.click();
+  const drop = el('button', '', 'Chizilgan Tozachiga qaytish') as HTMLButtonElement;
+  drop.type = 'button';
+  drop.hidden = !mascotPrefs().img;
+  drop.onclick = () => { setMascotPrefs({img: ''}); drop.hidden = true; pick.textContent = 'Rasm yuklash'; status.textContent = ''; onChange(); };
+  file.onchange = async() => {
+    const f = file.files?.[0];
+    file.value = '';
+    if(!f) return;
+    if(f.size > 15 * 1024 * 1024) { status.textContent = 'Rasm juda katta (15 MB dan oshmasin).'; return; }
+    status.textContent = 'Tayyorlanmoqda…';
+    try {
+      const url = await prepareImage(f, cut.checked);
+      if(!setMascotPrefs({img: url})) { status.textContent = 'Xotirada joy yetmadi: kichikroq rasm tanlang.'; return; }
+      status.textContent = 'Tayyor! Endi Tozachingiz shu rasm. Hissiyotlar yonida belgi bilan ko\'rinadi.';
+      drop.hidden = false; pick.textContent = 'Boshqa rasm';
+      onChange();
+    } catch{ status.textContent = 'Bu rasmni ochib bo\'lmadi. PNG, JPG yoki WebP tanlang.'; }
+  };
+  return sec('O\'z rasmingizdan',
+    hint('Istalgan personaj rasmini yuklang: u Tozachi o\'rnida nafas oladi, sakraydi, qo\'l silkitadi. Oq yoki bir xil rangli fon o\'zi olib tashlanadi. Rasm faqat sizda va zaxirangizda saqlanadi, suhbatdoshlarga chizilgan Tozachingiz ko\'rinadi.'),
+    el('label', 'tzc-keep', cut, 'Fonni olib tashlash'),
+    el('div', 'tzc-imgbox', pick, drop), file, status);
 }

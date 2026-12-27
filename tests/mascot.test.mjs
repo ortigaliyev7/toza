@@ -263,3 +263,66 @@ test('bayramlar: Yangi yil, Navro\'z, Ramazon, hayit', () => {
   const l = sanitizeLook({hat: 'doppi', extra: 'tulips'});
   assert.deepEqual(decodeLook(encodeLook(l)), l);
 });
+
+test('ism: tozalanadi, 16 belgigacha, bo\'sh bo\'lsa Tozachi; boshqa qurilmaga ko\'chadi', async() => {
+  const {sanitizeName, DEFAULT_NAME} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  assert.equal(sanitizeName('  Dumbul  '), 'Dumbul');
+  assert.equal(sanitizeName('<b>Ali</b>'), 'bAli/b');
+  assert.equal(sanitizeName(''), DEFAULT_NAME);
+  assert.equal(sanitizeName(42), DEFAULT_NAME);
+  assert.equal(Array.from(sanitizeName('😀'.repeat(30))).length, 16);
+  assert.equal(sanitizeBehavior({name: 'Mushuk'}).name, 'Mushuk');
+  assert.equal(sanitizeBehavior({}).roam, true);
+  assert.equal(sanitizeBehavior({roam: false}).roam, false);
+});
+
+test('mehmonga borish: paket faqat tayyor gap raqami va ism bilan; noto\'g\'ri raqam/ism rad etiladi', async() => {
+  const {VISIT_LINES} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  const p = {k: 'visit', n: 'abcd1234', t: 2, nm: 'Dumbul', l: encodeLook(DEFAULT_LOOK)};
+  const raw = encodePacket(p);
+  assert.ok(raw.length <= MAX_PACKET);
+  assert.deepEqual(decodePacket(raw), p);
+  const bad = (o) => decodePacket(JSON.stringify({v: 1, a: [], tozachi: {k: 'visit', n: 'abcd1234', ...o}}));
+  assert.equal(bad({t: VISIT_LINES.length}), null);
+  assert.equal(bad({t: -1}), null);
+  assert.equal(bad({t: 'salom'}), null);
+  assert.equal(bad({t: 0, nm: '<script>'}), null);
+  assert.equal(bad({t: 0, nm: 'x'.repeat(40)}), null);
+  assert.equal(bad({t: 0, text: 'erkin matn'})?.text, undefined);
+  // mehmon kelganda: avtojavob qo'l silkitish, javobga javob yo'q
+  const r = reactTo(decodePacket(raw), {myLastJoyAt: -Infinity, now: 0, autoReply: true, helloAnswered: false});
+  assert.equal(r.myState, 'notice');
+  assert.equal(r.reply?.k, 'wave');
+  assert.equal(reactTo({...p, r: 1}, {myLastJoyAt: -Infinity, now: 0, autoReply: true, helloAnswered: false}).reply, null);
+});
+
+test('o\'z rasmi: fon chetdan olib tashlanadi, ichki oq joy qoladi; faqat rasm data URL qabul qilinadi', async() => {
+  const {removeBackground, opaqueBox, sanitizeImg, MAX_IMG} = await import('../overlay/src/lib/toza/mascot-core.ts');
+  // 10×10 oq fon, o'rtada 4×4 ko'k kvadrat, uning ichida 1 ta oq piksel (ko'z)
+  const w = 10, h = 10, px = new Uint8ClampedArray(w * h * 4).fill(255);
+  const set = (x, y, r, g, b) => { const i = (y * w + x) * 4; px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = 255; };
+  for(let y = 3; y < 7; y++) for(let x = 3; x < 7; x++) set(x, y, 20, 90, 230);
+  set(4, 4, 255, 255, 255);
+  const cut = removeBackground(px, w, h);
+  assert.ok(cut > 0.8);
+  assert.equal(px[(0 * w + 0) * 4 + 3], 0);
+  assert.equal(px[(4 * w + 4) * 4 + 3], 255, 'ichidagi oq piksel saqlanadi');
+  assert.deepEqual(opaqueBox(px, w, h), {x: 3, y: 3, w: 4, h: 4});
+  assert.equal(sanitizeImg('data:image/webp;base64,AAAA'), 'data:image/webp;base64,AAAA');
+  assert.equal(sanitizeImg('data:image/svg+xml;base64,AAAA'), '');
+  assert.equal(sanitizeImg('javascript:alert(1)'), '');
+  assert.equal(sanitizeImg('data:image/png;base64,' + 'A'.repeat(MAX_IMG)), '');
+  assert.equal(sanitizePrefs({img: 'data:image/png;base64,QUJD'}).img, 'data:image/png;base64,QUJD');
+  // rasmli SVG: rasm va hissiyot belgisi bor, chizilgan yuz yo'q
+  const svg = mascotSvg(DEFAULT_LOOK, 'tzc', 'data:image/png;base64,QUJD');
+  assert.match(svg, /<image class="tzc-img" href="data:image\/png;base64,QUJD"/);
+  assert.match(svg, /tzc-badge/);
+  assert.doesNotMatch(svg, /tzc-blinker/);
+});
+
+test('yangi chizilish: har chaqiruvda gradient id takrorlanmaydi', () => {
+  const a = mascotSvg(DEFAULT_LOOK), b = mascotSvg(DEFAULT_LOOK);
+  const id = (s) => /radialGradient id="([^"]+)"/.exec(s)[1];
+  assert.notEqual(id(a), id(b));
+  assert.match(a, new RegExp(`url\\(#${id(a)}\\)`));
+});
